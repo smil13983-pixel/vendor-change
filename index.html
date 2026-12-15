@@ -328,7 +328,7 @@
 
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm sm:col-span-2 print-card">
         <div class="flex items-center justify-between text-slate-500 text-xs font-medium mb-2">
-          <span>各面額累計份數與金額</span>
+          <span>各面額累計袋數／捆數與金額</span>
           <span id="statRecordCount" class="text-slate-600 font-semibold">共 0 筆登記</span>
         </div>
         <div id="bagSummaryGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
@@ -555,12 +555,12 @@
 
   <script>
     const BAG_DENOMS = [
-      { value: 500, label: '500元鈔票', bagAmount: 1000, unit: '份', subLabel: '1,000 元倍數（每份 1,000 元）', color: 'bg-purple-100 text-purple-800 border-purple-200' },
-      { value: 100, label: '100元鈔票', bagAmount: 1000, unit: '份', subLabel: '1,000 元倍數（每份 1,000 元）', color: 'bg-rose-100 text-rose-800 border-rose-200' },
-      { value: 50,  label: '50元硬幣',  bagAmount: 1000, unit: '份', subLabel: '1,000 元倍數（每份 1,000 元）', color: 'bg-amber-100 text-amber-800 border-amber-200' },
-      { value: 10,  label: '10元硬幣',  bagAmount: 2000, unit: '份', subLabel: '2,000 元倍數（每份 2,000 元）', color: 'bg-blue-50 text-blue-800 border-blue-200' },
-      { value: 5,   label: '5元硬幣',   bagAmount: 2000, unit: '份', subLabel: '2,000 元倍數（每份 2,000 元）', color: 'bg-slate-100 text-slate-700 border-slate-200' },
-      { value: 1,   label: '1元硬幣',   bagAmount: 500,  unit: '份', subLabel: '500 元倍數（每份 500 元）',     color: 'bg-orange-100 text-orange-800 border-orange-200' }
+      { value: 500, label: '500元鈔票', bagAmount: 1000, unit: '份', backendSize: 10000, backendUnit: '捆', subLabel: '1,000 元倍數（每份 1,000 元）', color: 'bg-purple-100 text-purple-800 border-purple-200' },
+      { value: 100, label: '100元鈔票', bagAmount: 1000, unit: '份', backendSize: 10000, backendUnit: '捆', subLabel: '1,000 元倍數（每份 1,000 元）', color: 'bg-rose-100 text-rose-800 border-rose-200' },
+      { value: 50,  label: '50元硬幣',  bagAmount: 1000, unit: '份', backendSize: 2000,  backendUnit: '袋', subLabel: '1,000 元倍數（每份 1,000 元）', color: 'bg-amber-100 text-amber-800 border-amber-200' },
+      { value: 10,  label: '10元硬幣',  bagAmount: 2000, unit: '份', backendSize: 2000,  backendUnit: '袋', subLabel: '2,000 元倍數（每份 2,000 元）', color: 'bg-blue-50 text-blue-800 border-blue-200' },
+      { value: 5,   label: '5元硬幣',   bagAmount: 2000, unit: '份', backendSize: 2000,  backendUnit: '袋', subLabel: '2,000 元倍數（每份 2,000 元）', color: 'bg-slate-100 text-slate-700 border-slate-200' },
+      { value: 1,   label: '1元硬幣',   bagAmount: 500,  unit: '份', backendSize: 1000,  backendUnit: '袋', subLabel: '500 元倍數（每份 500 元）',     color: 'bg-orange-100 text-orange-800 border-orange-200' }
     ];
 
     const STORAGE_KEY = 'vendor_change_portal_v2';
@@ -1421,12 +1421,14 @@ function doPost(e) {
       document.getElementById('statRecordCount').textContent = `共 ${filteredRecords.length} 筆登記`;
 
       document.getElementById('bagSummaryGrid').innerHTML = BAG_DENOMS.map(d => {
-        const bags = bagTotals[d.value];
-        const amt = bags * d.bagAmount;
+        const count = bagTotals[d.value];
+        const amt = count * d.bagAmount;
+        const unitQty = amt / d.backendSize;
+        const unitQtyText = Number.isInteger(unitQty) ? unitQty : Number(unitQty.toFixed(2));
         return `
           <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-center">
-            <div class="text-[11px] font-semibold text-slate-500">$${d.value}</div>
-            <div class="text-sm font-bold text-slate-900 mt-0.5">${bags} ${d.unit}</div>
+            <div class="text-[11px] font-semibold text-slate-500">$${d.value} (${d.backendSize.toLocaleString('zh-TW')}/${d.backendUnit})</div>
+            <div class="text-sm font-bold text-slate-900 mt-0.5">${unitQtyText} ${d.backendUnit}</div>
             <div class="text-[11px] font-medium text-amber-700">${formatCurrency(amt)}</div>
           </div>
         `;
