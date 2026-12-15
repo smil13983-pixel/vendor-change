@@ -271,10 +271,14 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <label class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg cursor-pointer select-none">
-          <input id="adminOverrideScheduleCheckbox" type="checkbox" class="rounded text-amber-500 focus:ring-amber-500" />
-          <span>允許非時段登記（補登/測試）</span>
-        </label>
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-white border border-slate-200 rounded-lg">
+          <span class="text-xs font-semibold text-slate-600">登記開關：</span>
+          <select id="manualRegModeSelect" class="text-xs font-semibold text-slate-800 bg-transparent focus:outline-none">
+            <option value="auto">依時段自動開放</option>
+            <option value="open">手動開啟登記</option>
+            <option value="closed">手動關閉登記</option>
+          </select>
+        </div>
         <button id="openCloudModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors">
           <i data-lucide="cloud" class="w-4 h-4"></i>
           <span>Google 試算表連線設定</span>
@@ -495,6 +499,35 @@
     </div>
   </div>
 
+  <!-- Modal: Confirm Vendor Submission (Check Bags & Total) -->
+  <div id="submitConfirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-xl space-y-4">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+          <i data-lucide="clipboard-check" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-bold text-slate-900">請核對換零數量與金額</h3>
+          <p id="submitConfirmVendorLabel" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+      </div>
+
+      <div id="submitConfirmItemsList" class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-sm">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 flex items-center justify-between">
+        <span id="submitConfirmTotalBags" class="text-xs font-semibold text-amber-800"></span>
+        <span id="submitConfirmTotalAmount" class="text-lg font-bold text-amber-700"></span>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-1">
+        <button id="cancelSubmitConfirmBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-xl">返回修改</button>
+        <button id="proceedSubmitConfirmBtn" type="button" class="px-4 py-2 text-sm font-semibold text-white bg-amber-500 hover:bg-amber-600 rounded-xl shadow-xs">確認無誤，送出</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal: Confirm Action -->
   <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
@@ -543,6 +576,7 @@
 
     const GAS_CODE_TEMPLATE = `const SHEET_VENDORS = '攤商帳號';
 const SHEET_RECORDS = '換零紀錄';
+const PROP_REG_MODE = 'manualRegMode';
 
 function ensureSheets_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -609,7 +643,8 @@ function doGet(e) {
     const { vSheet, rSheet } = ensureSheets_();
     const action = (e && e.parameter && e.parameter.action) || 'getAll';
     if (action === 'getAll') {
-      return jsonResponse_({ ok: true, vendors: readVendors_(vSheet), records: readRecords_(rSheet) });
+      const mode = PropertiesService.getScriptProperties().getProperty(PROP_REG_MODE) || 'auto';
+      return jsonResponse_({ ok: true, vendors: readVendors_(vSheet), records: readRecords_(rSheet), manualRegMode: mode });
     }
     return jsonResponse_({ ok: false, error: '未知的操作' });
   } catch (err) {
@@ -627,6 +662,11 @@ function doPost(e) {
     const payload = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const action = payload.action;
 
+    if (action === 'setRegMode') {
+      const mode = String(payload.mode || 'auto');
+      PropertiesService.getScriptProperties().setProperty(PROP_REG_MODE, mode);
+      return jsonResponse_({ ok: true, manualRegMode: mode });
+    }
     if (action === 'login') {
       const vendors = readVendors_(vSheet);
       const acc = String(payload.account || '').trim().toLowerCase();
@@ -724,9 +764,10 @@ function doPost(e) {
       loggedInVendorId: null,
       frontendBags: { 1: 0, 5: 0, 10: 0, 50: 0 },
       backendDateFilter: '',
-      adminOverrideSchedule: false,
+      manualRegMode: 'auto',
       isAdminLoggedIn: false
     };
+    let pendingSubmission = null;
 
     function toISODateLocal(d) {
       return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -775,10 +816,12 @@ function doPost(e) {
         nextOpenLabel = `目前非開放登記時段，請等待下次開放：${oMm}/${oDd}（${dayNames[targetOpenDay]}）21:00 起。`;
       }
 
+      const mode = state.manualRegMode || 'auto';
+      const canSubmit = mode === 'open' ? true : (mode === 'closed' ? false : isOpen);
       return {
         isOpen,
-        isOverride: state.adminOverrideSchedule,
-        canSubmit: isOpen || state.adminOverrideSchedule,
+        manualMode: mode,
+        canSubmit,
         nextOpenLabel,
         badgeOpenText,
         batchKey,
@@ -806,27 +849,32 @@ function doPost(e) {
       const submitBtn = document.getElementById('frontendSubmitBtn');
       const submitText = document.getElementById('frontendSubmitText');
 
-      if (info.isOpen) {
+      if (info.manualMode === 'closed') {
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200';
+        badge.textContent = '後台已手動關閉登記';
+        hint.textContent = '管理員目前已手動暫停換零登記，請稍後再試或洽詢辦公室。';
+      } else if (info.manualMode === 'open') {
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        badge.textContent = '後台已手動開啟登記（開放中）';
+        hint.textContent = `目前由後台手動開放登記中（區間：${info.batchLabel}）。`;
+      } else if (info.isOpen) {
         badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
         badge.textContent = info.badgeOpenText;
-      } else if (info.isOverride) {
-        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200';
-        badge.textContent = '管理員已開啟補登 / 測試模式';
+        hint.textContent = info.nextOpenLabel;
       } else {
         badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200';
         badge.textContent = '非登記時段（暫停送出）';
+        hint.textContent = info.nextOpenLabel;
       }
-
-      hint.textContent = info.isOverride && !info.isOpen
-        ? `${info.nextOpenLabel}（目前由後台開啟補登／測試權限，可正常送出）`
-        : info.nextOpenLabel;
 
       if (submitBtn && submitText) {
         const isEditing = Boolean(document.getElementById('frontendEditingId').value);
         if (!info.canSubmit) {
           submitBtn.disabled = true;
           submitBtn.className = 'w-full py-3 px-4 bg-slate-300 text-slate-600 cursor-not-allowed font-semibold text-sm rounded-xl flex items-center justify-center gap-2';
-          submitText.textContent = '非登記時段（週二、週五 21:00 後開放）';
+          submitText.textContent = info.manualMode === 'closed'
+            ? '後台已手動關閉登記（暫停送出）'
+            : '非登記時段（週二、週五 21:00 後開放）';
         } else {
           submitBtn.disabled = false;
           submitBtn.className = 'w-full py-3 px-4 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-semibold text-sm rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2';
@@ -871,6 +919,9 @@ function doPost(e) {
           if (!state.apiUrl && Array.isArray(parsed.records)) {
             state.records = parsed.records;
           }
+          if (!state.apiUrl && parsed.manualRegMode) {
+            state.manualRegMode = parsed.manualRegMode;
+          }
           if (parsed.loggedInVendorId) state.loggedInVendorId = parsed.loggedInVendorId;
         }
         if (sessionStorage.getItem(ADMIN_SESSION_KEY) === '1') {
@@ -887,6 +938,7 @@ function doPost(e) {
           eventTitle: state.eventTitle,
           vendors: state.vendors,
           records: state.records,
+          manualRegMode: state.manualRegMode,
           loggedInVendorId: state.loggedInVendorId
         }));
       } catch (e) {}
@@ -912,6 +964,7 @@ function doPost(e) {
         if (!data.ok) throw new Error(data.error || '讀取失敗');
         state.vendors = Array.isArray(data.vendors) ? data.vendors : [];
         state.records = Array.isArray(data.records) ? data.records : [];
+        if (data.manualRegMode) state.manualRegMode = data.manualRegMode;
         if (!silent) showToast('已從 Google 試算表同步最新資料');
         return true;
       } catch (err) {
@@ -1264,6 +1317,7 @@ function doPost(e) {
       }
       adminLoginSec.classList.add('hidden');
       backendContentSec.classList.remove('hidden');
+      document.getElementById('manualRegModeSelect').value = state.manualRegMode || 'auto';
       renderVendorAccountsList();
       renderBackendSummaryAndTable();
       lucide.createIcons();
@@ -1603,10 +1657,26 @@ function doPost(e) {
         await cloudGetAll(true);
       }
 
-      document.getElementById('adminOverrideScheduleCheckbox').addEventListener('change', (e) => {
-        state.adminOverrideSchedule = e.target.checked;
+      document.getElementById('manualRegModeSelect').addEventListener('change', async (e) => {
+        const mode = e.target.value;
+        if (state.apiUrl) {
+          try {
+            await cloudPost({ action: 'setRegMode', mode });
+          } catch (err) {
+            showToast('更新開關失敗：' + err.message);
+            e.target.value = state.manualRegMode;
+            return;
+          }
+        }
+        state.manualRegMode = mode;
+        saveLocalState();
         renderScheduleBanner();
-        showToast(state.adminOverrideSchedule ? '已開啟非時段補登 / 測試模式' : '已恢復每週兩次開放時段限制');
+        const msgMap = {
+          auto: '已切換為「依時段自動開放」',
+          open: '已手動開啟登記（所有攤商皆可送出）',
+          closed: '已手動關閉登記（已暫停所有攤商送出）'
+        };
+        showToast(msgMap[mode] || '已更新登記開關');
       });
       document.getElementById('switchFrontendBtn').addEventListener('click', () => switchMode('frontend'));
       document.getElementById('switchBackendBtn').addEventListener('click', () => switchMode('backend'));
@@ -1777,61 +1847,99 @@ function doPost(e) {
         showToast('已登出攤商帳號');
       });
 
-      // Frontend Register Form
-      document.getElementById('frontendRegisterForm').addEventListener('submit', async (e) => {
+      // Frontend Register Form -> Open Confirmation Modal First
+      document.getElementById('frontendRegisterForm').addEventListener('submit', (e) => {
         e.preventDefault();
         if (!state.loggedInVendorId) return;
         const sched = getScheduleWindowInfo();
         if (!sched.canSubmit) {
-          showToast('目前非開放登記時段，請於週二或週五 21:00 後開放時再登記');
+          showToast(sched.manualMode === 'closed' ? '目前後台已手動關閉登記' : '目前非開放登記時段，請於週二或週五 21:00 後開放時再登記');
           return;
         }
 
-        const date = getTodayISO();
-        const note = '';
         const total = calcBagTotal(state.frontendBags);
         if (total <= 0) { showToast('請至少輸入 1 袋硬幣'); return; }
 
         let editingId = document.getElementById('frontendEditingId').value;
         const existingInBatch = findVendorBatchRecord(state.loggedInVendorId, sched.batchKey);
         if (!editingId && existingInBatch) {
-          showToast('同一區間僅能登記一次，已為您切換為修改原有登記');
           editingId = existingInBatch.id;
         }
 
-        const btn = document.getElementById('frontendSubmitBtn');
+        const currentVendor = state.vendors.find(v => v.id === state.loggedInVendorId);
+        pendingSubmission = {
+          editingId,
+          vendorId: state.loggedInVendorId,
+          date: getTodayISO(),
+          bags: { ...state.frontendBags },
+          total,
+          note: '',
+          batchKey: sched.batchKey
+        };
+
+        document.getElementById('submitConfirmVendorLabel').textContent = `攤商：${currentVendor ? currentVendor.name : ''}（${editingId ? '修改原有登記' : '新增登記'}）`;
+        document.getElementById('submitConfirmItemsList').innerHTML = BAG_DENOMS
+          .filter(d => Number(pendingSubmission.bags[d.value] || 0) > 0)
+          .map(d => {
+            const cnt = Number(pendingSubmission.bags[d.value]);
+            const sub = cnt * d.bagAmount;
+            return `
+              <div class="flex items-center justify-between">
+                <span class="font-medium text-slate-700">${d.label}（${d.bagAmount.toLocaleString('zh-TW')}元/袋）</span>
+                <span class="font-bold text-slate-900">${cnt} 袋 ＝ ${formatCurrency(sub)}</span>
+              </div>
+            `;
+          }).join('');
+
+        document.getElementById('submitConfirmTotalBags').textContent = `總袋數：共 ${calcTotalBagCount(pendingSubmission.bags)} 袋`;
+        document.getElementById('submitConfirmTotalAmount').textContent = `總金額：${formatCurrency(total)}`;
+        document.getElementById('proceedSubmitConfirmBtn').textContent = editingId ? '確認無誤，儲存修改' : '確認無誤，送出登記';
+        document.getElementById('submitConfirmModal').classList.remove('hidden');
+        lucide.createIcons();
+      });
+
+      document.getElementById('cancelSubmitConfirmBtn').addEventListener('click', () => {
+        document.getElementById('submitConfirmModal').classList.add('hidden');
+        pendingSubmission = null;
+      });
+
+      document.getElementById('proceedSubmitConfirmBtn').addEventListener('click', async () => {
+        if (!pendingSubmission) return;
+        const sub = pendingSubmission;
+        const confirmBtn = document.getElementById('proceedSubmitConfirmBtn');
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = '送出中...';
 
         if (state.apiUrl) {
-          btn.disabled = true;
           try {
             await cloudPost({
               action: 'saveRecord',
-              id: editingId || undefined,
-              vendorId: state.loggedInVendorId,
-              date,
-              bags: { ...state.frontendBags },
-              note,
-              batchKey: sched.batchKey
+              id: sub.editingId || undefined,
+              vendorId: sub.vendorId,
+              date: sub.date,
+              bags: sub.bags,
+              note: sub.note,
+              batchKey: sub.batchKey
             });
             await cloudGetAll(true);
-            showToast(editingId ? '已同步修改至 Google 試算表' : `已送出並寫入 Google 試算表 (${formatCurrency(total)})`);
+            showToast(sub.editingId ? '已同步修改至 Google 試算表' : `已送出並寫入 Google 試算表 (${formatCurrency(sub.total)})`);
           } catch (err) {
             showToast('儲存失敗：' + err.message);
-            btn.disabled = false;
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = sub.editingId ? '確認無誤，儲存修改' : '確認無誤，送出登記';
             return;
           }
-          btn.disabled = false;
         } else {
-          if (editingId) {
-            const idx = state.records.findIndex(r => r.id === editingId);
+          if (sub.editingId) {
+            const idx = state.records.findIndex(r => r.id === sub.editingId);
             if (idx !== -1) {
               state.records[idx] = {
                 ...state.records[idx],
-                date,
-                bags: { ...state.frontendBags },
-                total,
-                note,
-                batchKey: state.records[idx].batchKey || sched.batchKey,
+                date: sub.date,
+                bags: sub.bags,
+                total: sub.total,
+                note: sub.note,
+                batchKey: state.records[idx].batchKey || sub.batchKey,
                 updatedAt: new Date().toISOString()
               };
               showToast('已修改本區間換零登記');
@@ -1839,20 +1947,23 @@ function doPost(e) {
           } else {
             state.records.unshift({
               id: 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-              vendorId: state.loggedInVendorId,
-              date,
-              bags: { ...state.frontendBags },
-              total,
+              vendorId: sub.vendorId,
+              date: sub.date,
+              bags: sub.bags,
+              total: sub.total,
               status: 'pending',
-              note,
-              batchKey: sched.batchKey,
+              note: sub.note,
+              batchKey: sub.batchKey,
               updatedAt: new Date().toISOString()
             });
-            showToast(`已登記換零 ${formatCurrency(total)}`);
+            showToast(`已登記換零 ${formatCurrency(sub.total)}`);
           }
           saveLocalState();
         }
 
+        confirmBtn.disabled = false;
+        document.getElementById('submitConfirmModal').classList.add('hidden');
+        pendingSubmission = null;
         renderFrontend();
       });
 
