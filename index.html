@@ -242,6 +242,34 @@
   <!-- ==================== BACKEND VIEW (後台) ==================== -->
   <main id="backendView" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
+    <!-- Admin Login Gate -->
+    <section id="adminLoginSection" class="max-w-md mx-auto mt-6 bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 shadow-sm">
+      <div class="text-center mb-6">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-900 text-white flex items-center justify-center mb-3">
+          <i data-lucide="shield-check" class="w-6 h-6"></i>
+        </div>
+        <h2 class="text-lg font-bold text-slate-900">管理員登入</h2>
+        <p class="text-xs text-slate-500 mt-1">僅限管理員帳號可查看後台統計資料與管理攤商帳號</p>
+      </div>
+
+      <form id="adminLoginForm" class="space-y-4">
+        <div>
+          <label for="adminAccountInput" class="block text-xs font-semibold text-slate-700 mb-1.5">管理員帳號</label>
+          <input id="adminAccountInput" type="text" required placeholder="請輸入管理員帳號" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-800 focus:bg-white" />
+        </div>
+        <div>
+          <label for="adminPasswordInput" class="block text-xs font-semibold text-slate-700 mb-1.5">管理員密碼</label>
+          <input id="adminPasswordInput" type="password" required placeholder="請輸入密碼" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-800 focus:bg-white" />
+        </div>
+        <div id="adminLoginErrorMsg" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
+        <button type="submit" class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2">
+          <i data-lucide="lock-open" class="w-4 h-4"></i>
+          <span>登入後台</span>
+        </button>
+      </form>
+    </section>
+
+    <div id="backendContentSection" class="hidden space-y-6">
     <!-- Backend Action Bar -->
     <div class="flex flex-wrap items-center justify-between gap-3 no-print">
       <div class="flex flex-wrap items-center gap-2">
@@ -274,6 +302,10 @@
         <button id="clearAllRecordsBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors">
           <i data-lucide="trash-2" class="w-4 h-4"></i>
           <span>清空登記紀錄</span>
+        </button>
+        <button id="adminLogoutBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span>登出管理員</span>
         </button>
       </div>
     </div>
@@ -399,6 +431,7 @@
         </div>
       </section>
     </div>
+    </div>
   </main>
 
   <!-- Modal: Google Sheets Cloud Sync Settings -->
@@ -506,6 +539,9 @@
     const STORAGE_KEY = 'vendor_change_portal_v2';
     const API_URL_KEY = 'vendor_change_gas_url_v1';
     const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbx_c_RTt9cwoocT1ufd5YRVLufgqG59G4qgIypFHV0hJvCGYzAKqKgwLfsLuSJGZ0_sjw/exec';
+    const ADMIN_ACCOUNT = 'admin';
+    const ADMIN_PASSWORD = '2468';
+    const ADMIN_SESSION_KEY = 'vendor_change_admin_auth_v1';
 
     const DEFAULT_VENDORS = [
       { id: 'v_a01', account: 'A01', password: '1234', name: 'A01 阿明臭豆腐' },
@@ -696,7 +732,8 @@ function doPost(e) {
       loggedInVendorId: null,
       frontendBags: { 1: 0, 5: 0, 10: 0, 50: 0 },
       backendDateFilter: '',
-      adminOverrideSchedule: false
+      adminOverrideSchedule: false,
+      isAdminLoggedIn: false
     };
 
     function toISODateLocal(d) {
@@ -843,6 +880,9 @@ function doPost(e) {
             state.records = parsed.records;
           }
           if (parsed.loggedInVendorId) state.loggedInVendorId = parsed.loggedInVendorId;
+        }
+        if (sessionStorage.getItem(ADMIN_SESSION_KEY) === '1') {
+          state.isAdminLoggedIn = true;
         }
       } catch (e) {
         // Ignore storage errors
@@ -1232,6 +1272,16 @@ function doPost(e) {
 
     // ==================== BACKEND ====================
     function renderBackend() {
+      const adminLoginSec = document.getElementById('adminLoginSection');
+      const backendContentSec = document.getElementById('backendContentSection');
+      if (!state.isAdminLoggedIn) {
+        adminLoginSec.classList.remove('hidden');
+        backendContentSec.classList.add('hidden');
+        lucide.createIcons();
+        return;
+      }
+      adminLoginSec.classList.add('hidden');
+      backendContentSec.classList.remove('hidden');
       renderVendorAccountsList();
       renderBackendSummaryAndTable();
       lucide.createIcons();
@@ -1578,7 +1628,14 @@ function doPost(e) {
       });
       document.getElementById('switchFrontendBtn').addEventListener('click', () => switchMode('frontend'));
       document.getElementById('switchBackendBtn').addEventListener('click', () => switchMode('backend'));
-      document.getElementById('headerCloudBadgeBtn').addEventListener('click', openCloudModal);
+      document.getElementById('headerCloudBadgeBtn').addEventListener('click', () => {
+        if (!state.isAdminLoggedIn) {
+          switchMode('backend');
+          showToast('請先登入管理員帳號');
+          return;
+        }
+        openCloudModal();
+      });
       document.getElementById('openCloudModalBtn').addEventListener('click', openCloudModal);
       document.getElementById('closeCloudModalBtn').addEventListener('click', () => {
         document.getElementById('cloudModal').classList.add('hidden');
@@ -1648,6 +1705,34 @@ function doPost(e) {
         renderBackend();
       });
 
+      // Admin Login
+      document.getElementById('adminLoginForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const acc = document.getElementById('adminAccountInput').value.trim();
+        const pwd = document.getElementById('adminPasswordInput').value;
+        const errEl = document.getElementById('adminLoginErrorMsg');
+
+        if (acc.toLowerCase() === ADMIN_ACCOUNT && pwd === ADMIN_PASSWORD) {
+          state.isAdminLoggedIn = true;
+          try { sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch (err) {}
+          errEl.classList.add('hidden');
+          document.getElementById('adminAccountInput').value = '';
+          document.getElementById('adminPasswordInput').value = '';
+          renderBackend();
+          showToast('管理員登入成功');
+        } else {
+          errEl.textContent = '管理員帳號或密碼錯誤';
+          errEl.classList.remove('hidden');
+        }
+      });
+
+      document.getElementById('adminLogoutBtn').addEventListener('click', () => {
+        state.isAdminLoggedIn = false;
+        try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch (err) {}
+        renderBackend();
+        showToast('已登出管理員帳號');
+      });
+
       // Vendor Login
       document.getElementById('vendorLoginForm').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -1655,6 +1740,17 @@ function doPost(e) {
         const pwd = document.getElementById('loginPasswordInput').value;
         const errEl = document.getElementById('loginErrorMsg');
         const btn = document.getElementById('loginSubmitBtn');
+
+        if (acc.toLowerCase() === ADMIN_ACCOUNT && pwd === ADMIN_PASSWORD) {
+          state.isAdminLoggedIn = true;
+          try { sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch (err) {}
+          errEl.classList.add('hidden');
+          document.getElementById('loginAccountInput').value = '';
+          document.getElementById('loginPasswordInput').value = '';
+          switchMode('backend');
+          showToast('管理員登入成功');
+          return;
+        }
 
         if (state.apiUrl) {
           btn.disabled = true;
