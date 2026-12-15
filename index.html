@@ -395,13 +395,10 @@
               <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
               <input id="backendSearchInput" type="text" placeholder="搜尋攤商名稱/帳號..." class="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white" />
             </div>
-            <select id="backendStatusFilter" class="px-2.5 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
-              <option value="all">全部攤商</option>
-              <option value="registered">已登記</option>
-              <option value="unregistered">尚未登記</option>
-              <option value="pending">待處理</option>
-              <option value="completed">已結清</option>
-            </select>
+            <button id="backendQueryRefreshBtn" type="button" title="依上方區間、編號或日期條件更新顯示資料" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold text-white bg-amber-500 hover:bg-amber-600 rounded-lg shadow-xs transition-colors shrink-0">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              <span>更新</span>
+            </button>
           </div>
         </div>
 
@@ -1482,7 +1479,6 @@ function doPost(e) {
       }).join('');
 
       const query = document.getElementById('backendSearchInput').value.trim().toLowerCase();
-      const statusFilter = document.getElementById('backendStatusFilter').value;
 
       const displayItems = [];
       state.vendors.forEach(v => {
@@ -1500,14 +1496,7 @@ function doPost(e) {
           item.vendor.account.toLowerCase().includes(query) ||
           (item.record && getRecordBatchCode(item.record).includes(query)) ||
           (item.record && item.record.note && item.record.note.toLowerCase().includes(query));
-
-        if (!matchQuery) return false;
-        if (statusFilter === 'all') return true;
-        if (statusFilter === 'unregistered') return item.type === 'unregistered';
-        if (statusFilter === 'registered') return item.type === 'registered';
-        if (statusFilter === 'pending') return item.type === 'registered' && item.record.status === 'pending';
-        if (statusFilter === 'completed') return item.type === 'registered' && item.record.status === 'completed';
-        return true;
+        return matchQuery;
       });
 
       const tbody = document.getElementById('backendTableBody');
@@ -1527,7 +1516,7 @@ function doPost(e) {
                 <div class="font-semibold text-slate-700">${escapeHtml(item.vendor.name)}</div>
                 <div class="text-xs text-slate-400">帳號：${escapeHtml(item.vendor.account)}</div>
               </td>
-              <td class="py-3.5 px-4 text-xs text-slate-400">${dateFilter || '—'}</td>
+              <td class="py-3.5 px-4 text-xs text-slate-400">${state.backendDateFilter || '—'}</td>
               <td class="py-3.5 px-4 text-xs text-slate-400">尚未填寫換零袋數</td>
               <td class="py-3.5 px-4 text-right text-slate-400 font-medium">NT$ 0</td>
               <td class="py-3.5 px-4 text-center">
@@ -2120,7 +2109,23 @@ function doPost(e) {
         renderBackendSummaryAndTable();
       });
       document.getElementById('backendSearchInput').addEventListener('input', renderBackendSummaryAndTable);
-      document.getElementById('backendStatusFilter').addEventListener('change', renderBackendSummaryAndTable);
+      document.getElementById('backendQueryRefreshBtn').addEventListener('click', async () => {
+        const btn = document.getElementById('backendQueryRefreshBtn');
+        const labelSpan = btn.querySelector('span');
+        state.backendBatchFilter = document.getElementById('backendBatchFilter').value || 'all';
+        state.backendBatchCodeFilter = document.getElementById('backendBatchCodeInput').value || '';
+        state.backendDateFilter = document.getElementById('backendDateFilter').value || '';
+        if (state.apiUrl) {
+          btn.disabled = true;
+          if (labelSpan) labelSpan.textContent = '更新中...';
+          await cloudGetAll(true);
+          btn.disabled = false;
+          if (labelSpan) labelSpan.textContent = '更新';
+        }
+        renderBackend();
+        const hasFilter = state.backendBatchFilter !== 'all' || state.backendBatchCodeFilter.trim() || state.backendDateFilter;
+        showToast(hasFilter ? '已依篩選條件更新「攤商登記資料查詢」' : '已更新「攤商登記資料查詢」');
+      });
 
       document.getElementById('exportCsvBtn').addEventListener('click', exportCSV);
       document.getElementById('printBtn').addEventListener('click', () => window.print());
