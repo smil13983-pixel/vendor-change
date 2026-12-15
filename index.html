@@ -42,7 +42,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5 flex-wrap">
             <h1 id="eventTitleDisplay" class="text-base sm:text-lg font-bold text-slate-900 truncate">攤商換零登記系統</h1>
-            <button id="editTitleBtn" type="button" title="編輯活動名稱" class="text-slate-400 hover:text-amber-600 p-1 rounded-md transition-colors">
+            <button id="editTitleBtn" type="button" title="編輯活動名稱" class="hidden text-slate-400 hover:text-amber-600 p-1 rounded-md transition-colors">
               <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
             </button>
             <button id="headerCloudBadgeBtn" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">
@@ -76,9 +76,10 @@
     <!-- Weekly Schedule Notice Card -->
     <section id="scheduleNoticeCard" class="bg-white rounded-2xl border border-amber-200 p-4 sm:p-5 shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
           <i data-lucide="calendar-clock" class="w-5 h-5 text-amber-600"></i>
           <h2 class="text-sm sm:text-base font-bold text-slate-900">每週換零開放與作業時程（一週兩次）</h2>
+          <span id="currentBatchBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200"></span>
         </div>
         <span id="scheduleStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"></span>
       </div>
@@ -131,13 +132,7 @@
         </button>
       </form>
 
-      <!-- Quick Demo Vendor Accounts -->
-      <div class="mt-6 pt-5 border-t border-slate-100">
-        <p class="text-[11px] font-medium text-slate-500 mb-2">快速填入測試帳號（預設密碼 1234）：</p>
-        <div id="quickLoginAccountsWrap" class="flex flex-wrap gap-1.5">
-          <!-- Populated dynamically -->
-        </div>
-      </div>
+
     </section>
 
     <!-- Vendor Logged-In Workspace -->
@@ -265,9 +260,17 @@
     <!-- Backend Action Bar -->
     <div class="flex flex-wrap items-center justify-between gap-3 no-print">
       <div class="flex flex-wrap items-center gap-2">
-        <label for="backendDateFilter" class="text-xs font-semibold text-slate-600">篩選日期：</label>
+        <label for="backendBatchFilter" class="text-xs font-semibold text-slate-600">篩選區間：</label>
+        <select id="backendBatchFilter" class="px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+          <option value="all">全部區間</option>
+          <option value="THU">區間一（週二21:00～週四12:00）</option>
+          <option value="MON">區間二（週五21:00～週一12:00）</option>
+        </select>
+        <label for="backendBatchCodeInput" class="text-xs font-semibold text-slate-600 ml-1">編號查詢：</label>
+        <input id="backendBatchCodeInput" type="text" maxlength="8" placeholder="例：20261218" class="w-32 px-2.5 py-1.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        <label for="backendDateFilter" class="text-xs font-semibold text-slate-600 ml-1">日期：</label>
         <input id="backendDateFilter" type="date" class="px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
-        <button id="backendAllDatesBtn" type="button" class="px-3 py-1.5 text-xs font-medium bg-slate-200 text-slate-700 hover:bg-slate-300 rounded-lg transition-colors">顯示全部日期</button>
+        <button id="backendAllDatesBtn" type="button" class="px-3 py-1.5 text-xs font-medium bg-slate-200 text-slate-700 hover:bg-slate-300 rounded-lg transition-colors">顯示全部</button>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
@@ -781,6 +784,8 @@ function doPost(e) {
       loggedInVendorId: null,
       frontendBags: { 1: 0, 5: 0, 10: 0, 50: 0, 100: 0, 500: 0 },
       backendDateFilter: '',
+      backendBatchFilter: 'all',
+      backendBatchCodeFilter: '',
       manualRegMode: 'auto',
       isAdminLoggedIn: false
     };
@@ -813,7 +818,11 @@ function doPost(e) {
       const startDate = new Date(deadlineDate);
       startDate.setDate(deadlineDate.getDate() + startOffset);
 
+      const pickupDate = new Date(deadlineDate);
+      pickupDate.setDate(deadlineDate.getDate() + 1);
+      const batchCode = `${pickupDate.getFullYear()}${String(pickupDate.getMonth() + 1).padStart(2, '0')}${String(pickupDate.getDate()).padStart(2, '0')}`;
       const batchKey = `${toISODateLocal(deadlineDate)}_${isUpcomingThu ? 'THU' : 'MON'}`;
+      const batchName = isUpcomingThu ? '區間一' : '區間二';
       const batchLabel = `${startDate.getMonth() + 1}/${startDate.getDate()}(${dayNames[startDate.getDay()].slice(1)}) 21:00 ～ ${deadlineDate.getMonth() + 1}/${deadlineDate.getDate()}(${dayNames[targetDeadlineDay].slice(1)}) 12:00`;
 
       if (isOpen) {
@@ -822,7 +831,7 @@ function doPost(e) {
         const deadlineLabel = `${dMm}/${dDd}（${dayNames[targetDeadlineDay]}）12:00`;
         const pickupDay = isThuBatch ? '週五' : '週二';
         badgeOpenText = `開放登記中（${dayNames[targetDeadlineDay]} 12:00 截止）`;
-        nextOpenLabel = `目前區間：${batchLabel}（每攤限登記 1 次，截止前可修改）。請於 ${dayNames[targetDeadlineDay]} 18:00 前繳鈔，${pickupDay} 14:00–17:00 取零。`;
+        nextOpenLabel = `目前為【${batchName}】${batchLabel}（每攤限登記 1 次，截止前可修改）。請於 ${dayNames[targetDeadlineDay]} 18:00 前繳鈔，${pickupDay} 14:00–17:00 取零。`;
       } else {
         const targetOpenDay = (day === 1 || day === 2) ? 2 : 5;
         const daysToOpen = (targetOpenDay - day + 7) % 7;
@@ -842,6 +851,8 @@ function doPost(e) {
         nextOpenLabel,
         badgeOpenText,
         batchKey,
+        batchCode,
+        batchName,
         batchLabel
       };
     }
@@ -855,12 +866,36 @@ function doPost(e) {
       return getScheduleWindowInfo(d).batchKey;
     }
 
+    function getRecordBatchName(rec) {
+      const key = getRecordBatchKey(rec);
+      if (key.endsWith('_THU')) return '區間一';
+      if (key.endsWith('_MON')) return '區間二';
+      return '';
+    }
+
+    function getRecordBatchCode(rec) {
+      const key = getRecordBatchKey(rec);
+      const datePart = key.split('_')[0];
+      if (!datePart || datePart.length !== 10) return '';
+      const parts = datePart.split('-').map(Number);
+      if (parts.length !== 3) return '';
+      const d = new Date(parts[0], parts[1] - 1, parts[2], 10, 0, 0);
+      d.setDate(d.getDate() + 1);
+      return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    }
+
     function findVendorBatchRecord(vendorId, batchKey) {
       return state.records.find(r => r.vendorId === vendorId && getRecordBatchKey(r) === batchKey) || null;
     }
 
     function renderScheduleBanner() {
       const info = getScheduleWindowInfo();
+      const batchBadge = document.getElementById('currentBatchBadge');
+      if (batchBadge) {
+        batchBadge.textContent = info.isOpen
+          ? `目前為：${info.batchName}｜編號 ${info.batchCode}（${info.batchLabel}）`
+          : `即將開放：${info.batchName}｜編號 ${info.batchCode}（${info.batchLabel}）`;
+      }
       const badge = document.getElementById('scheduleStatusBadge');
       const hint = document.getElementById('scheduleNextWindowHint');
       const submitBtn = document.getElementById('frontendSubmitBtn');
@@ -959,6 +994,14 @@ function doPost(e) {
           loggedInVendorId: state.loggedInVendorId
         }));
       } catch (e) {}
+    }
+
+    function updateAdminUiControls() {
+      const editBtn = document.getElementById('editTitleBtn');
+      if (editBtn) {
+        if (state.isAdminLoggedIn) editBtn.classList.remove('hidden');
+        else editBtn.classList.add('hidden');
+      }
     }
 
     function updateCloudBadge() {
@@ -1098,7 +1141,6 @@ function doPost(e) {
         state.loggedInVendorId = null;
         loginSec.classList.remove('hidden');
         dashSec.classList.add('hidden');
-        renderQuickLoginButtons();
         return;
       }
 
@@ -1132,22 +1174,7 @@ function doPost(e) {
       renderVendorOwnRecords(currentVendor.id);
     }
 
-    function renderQuickLoginButtons() {
-      const wrap = document.getElementById('quickLoginAccountsWrap');
-      wrap.innerHTML = state.vendors.slice(0, 6).map(v => `
-        <button type="button" data-quick-acc="${escapeHtml(v.account)}" data-quick-pwd="${escapeHtml(v.password)}" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-800 rounded-lg transition-colors">
-          ${escapeHtml(v.name)}
-        </button>
-      `).join('');
 
-      wrap.querySelectorAll('button[data-quick-acc]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          document.getElementById('loginAccountInput').value = btn.dataset.quickAcc;
-          document.getElementById('loginPasswordInput').value = btn.dataset.quickPwd;
-          document.getElementById('loginErrorMsg').classList.add('hidden');
-        });
-      });
-    }
 
     function renderBagInputs() {
       const container = document.getElementById('bagInputsContainer');
@@ -1265,7 +1292,7 @@ function doPost(e) {
         return `
           <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
             <div class="flex items-center justify-between gap-2">
-              <div class="text-xs font-semibold text-slate-700">日期：${escapeHtml(r.date)}</div>
+              <div class="text-xs font-semibold text-slate-700">${getRecordBatchName(r) ? `<span class="inline-block px-1.5 py-0.5 mr-1 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px]">${getRecordBatchName(r)} #${getRecordBatchCode(r)}</span>` : ""}日期：${escapeHtml(r.date)}</div>
               <div class="flex items-center gap-2">
                 ${statusBadge}
                 <span class="text-sm font-bold text-amber-700">${formatCurrency(r.total)}</span>
@@ -1390,11 +1417,20 @@ function doPost(e) {
       });
     }
 
-    function renderBackendSummaryAndTable() {
+    function getFilteredBackendRecords() {
       const dateFilter = state.backendDateFilter;
-      const filteredRecords = dateFilter
-        ? state.records.filter(r => r.date === dateFilter)
-        : state.records;
+      const batchFilter = state.backendBatchFilter || 'all';
+      const codeFilter = (state.backendBatchCodeFilter || '').trim();
+      return state.records.filter(r => {
+        if (dateFilter && r.date !== dateFilter) return false;
+        if (batchFilter !== 'all' && !getRecordBatchKey(r).endsWith('_' + batchFilter)) return false;
+        if (codeFilter && !getRecordBatchCode(r).includes(codeFilter)) return false;
+        return true;
+      });
+    }
+
+    function renderBackendSummaryAndTable() {
+      const filteredRecords = getFilteredBackendRecords();
 
       let totalAmount = 0;
       let completedAmount = 0;
@@ -1451,6 +1487,7 @@ function doPost(e) {
         const matchQuery = !query ||
           item.vendor.name.toLowerCase().includes(query) ||
           item.vendor.account.toLowerCase().includes(query) ||
+          (item.record && getRecordBatchCode(item.record).includes(query)) ||
           (item.record && item.record.note && item.record.note.toLowerCase().includes(query));
 
         if (!matchQuery) return false;
@@ -1504,7 +1541,7 @@ function doPost(e) {
               <div class="text-xs text-slate-400">帳號：${escapeHtml(item.vendor.account)}</div>
               ${r.note ? `<div class="text-xs text-slate-500 mt-1">備註：${escapeHtml(r.note)}</div>` : ''}
             </td>
-            <td class="py-3.5 px-4 align-top text-xs font-medium text-slate-700 whitespace-nowrap">${escapeHtml(r.date)}</td>
+            <td class="py-3.5 px-4 align-top text-xs font-medium text-slate-700 whitespace-nowrap">${getRecordBatchName(r) ? `<div class="inline-block px-1.5 py-0.5 mb-1 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold">${getRecordBatchName(r)} #${getRecordBatchCode(r)}</div><br>` : ""}${escapeHtml(r.date)}</td>
             <td class="py-3.5 px-4 align-top">
               <div class="flex flex-wrap gap-1">${formatBagBadges(r.bags)}</div>
             </td>
@@ -1546,7 +1583,7 @@ function doPost(e) {
             <div class="flex items-start justify-between gap-2">
               <div>
                 <div class="font-bold text-slate-900 text-sm">${escapeHtml(item.vendor.name)}</div>
-                <div class="text-xs text-slate-400">日期：${escapeHtml(r.date)}</div>
+                <div class="text-xs text-slate-400">${getRecordBatchName(r) ? `<span class="inline-block px-1.5 py-0.5 mr-1 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">${getRecordBatchName(r)} #${getRecordBatchCode(r)}</span>` : ""}日期：${escapeHtml(r.date)}</div>
               </div>
               <div class="font-bold text-amber-600 text-base">${formatCurrency(r.total)}</div>
             </div>
@@ -1626,14 +1663,17 @@ function doPost(e) {
     }
 
     function exportCSV() {
-      if (state.records.length === 0) {
-        showToast('目前沒有可匯出的登記紀錄');
+      const targetRecords = getFilteredBackendRecords();
+      if (targetRecords.length === 0) {
+        showToast('目前篩選條件下沒有可匯出的登記紀錄');
         return;
       }
-      const headers = ['登記日期', '攤商帳號', '攤商名稱', '500元(份)', '100元(份)', '50元(份)', '10元(份)', '5元(份)', '1元(份)', '總金額(NT$)', '狀態'];
-      const rows = state.records.map(r => {
+      const headers = ['區間編號', '區間', '登記日期', '攤商帳號', '攤商名稱', '500元(份)', '100元(份)', '50元(份)', '10元(份)', '5元(份)', '1元(份)', '總金額(NT$)', '狀態'];
+      const rows = targetRecords.map(r => {
         const v = state.vendors.find(item => item.id === r.vendorId) || { account: '', name: '已刪除攤商' };
         return [
+          getRecordBatchCode(r),
+          getRecordBatchName(r),
           r.date,
           v.account,
           v.name,
@@ -1656,7 +1696,8 @@ function doPost(e) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${state.eventTitle}_${getTodayISO()}.csv`;
+      const codeSuffix = (state.backendBatchCodeFilter || '').trim() || getTodayISO();
+      a.download = `${state.eventTitle}_${codeSuffix}.csv`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -1667,6 +1708,7 @@ function doPost(e) {
     async function init() {
       loadLocalState();
       updateCloudBadge();
+      updateAdminUiControls();
 
       document.getElementById('eventTitleDisplay').textContent = state.eventTitle;
       document.getElementById('todayDateDisplay').textContent = new Date().toLocaleDateString('zh-TW', {
@@ -1792,6 +1834,7 @@ function doPost(e) {
           errEl.classList.add('hidden');
           document.getElementById('adminAccountInput').value = '';
           document.getElementById('adminPasswordInput').value = '';
+          updateAdminUiControls();
           renderBackend();
           showToast('管理員登入成功');
         } else {
@@ -1803,6 +1846,7 @@ function doPost(e) {
       document.getElementById('adminLogoutBtn').addEventListener('click', () => {
         state.isAdminLoggedIn = false;
         try { sessionStorage.removeItem(ADMIN_SESSION_KEY); } catch (err) {}
+        updateAdminUiControls();
         renderBackend();
         showToast('已登出管理員帳號');
       });
@@ -1821,6 +1865,7 @@ function doPost(e) {
           errEl.classList.add('hidden');
           document.getElementById('loginAccountInput').value = '';
           document.getElementById('loginPasswordInput').value = '';
+          updateAdminUiControls();
           switchMode('backend');
           showToast('管理員登入成功');
           return;
@@ -2033,13 +2078,25 @@ function doPost(e) {
       });
 
       // Backend Filters & Actions
+      document.getElementById('backendBatchFilter').addEventListener('change', (e) => {
+        state.backendBatchFilter = e.target.value;
+        renderBackendSummaryAndTable();
+      });
+      document.getElementById('backendBatchCodeInput').addEventListener('input', (e) => {
+        state.backendBatchCodeFilter = e.target.value;
+        renderBackendSummaryAndTable();
+      });
       document.getElementById('backendDateFilter').addEventListener('change', (e) => {
         state.backendDateFilter = e.target.value;
         renderBackendSummaryAndTable();
       });
       document.getElementById('backendAllDatesBtn').addEventListener('click', () => {
         state.backendDateFilter = '';
+        state.backendBatchFilter = 'all';
+        state.backendBatchCodeFilter = '';
         document.getElementById('backendDateFilter').value = '';
+        document.getElementById('backendBatchFilter').value = 'all';
+        document.getElementById('backendBatchCodeInput').value = '';
         renderBackendSummaryAndTable();
       });
       document.getElementById('backendSearchInput').addEventListener('input', renderBackendSummaryAndTable);
@@ -2076,6 +2133,10 @@ function doPost(e) {
 
       // Title Modal
       document.getElementById('editTitleBtn').addEventListener('click', () => {
+        if (!state.isAdminLoggedIn) {
+          showToast('請先登入管理員帳號');
+          return;
+        }
         document.getElementById('modalTitleInput').value = state.eventTitle;
         document.getElementById('titleModal').classList.remove('hidden');
       });
