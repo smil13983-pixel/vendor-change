@@ -386,8 +386,8 @@
       <section class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-card">
         <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 class="text-base font-bold text-slate-900">攤商登記資料總表</h2>
-            <p class="text-xs text-slate-500 mt-0.5">顯示所有攤商的登記明細，尚未填寫者標示為「尚未登記」</p>
+            <h2 class="text-base font-bold text-slate-900">攤商登記資料查詢</h2>
+            <p id="backendQuerySubtitle" class="text-xs text-slate-500 mt-0.5">顯示所有攤商的登記明細，尚未填寫者標示為「尚未登記」</p>
           </div>
 
           <div class="flex items-center gap-2 no-print">
@@ -1430,6 +1430,17 @@ function doPost(e) {
     }
 
     function renderBackendSummaryAndTable() {
+      const subEl = document.getElementById('backendQuerySubtitle');
+      if (subEl) {
+        const parts = [];
+        if (state.backendBatchFilter === 'THU') parts.push('區間一');
+        if (state.backendBatchFilter === 'MON') parts.push('區間二');
+        if ((state.backendBatchCodeFilter || '').trim()) parts.push('編號：' + state.backendBatchCodeFilter.trim());
+        if (state.backendDateFilter) parts.push('日期：' + state.backendDateFilter);
+        subEl.textContent = parts.length > 0
+          ? `目前查詢條件（${parts.join(' ｜ ')}），尚未於此條件下登記者標示為「尚未登記」`
+          : '顯示所有攤商的登記明細，尚未填寫者標示為「尚未登記」';
+      }
       const filteredRecords = getFilteredBackendRecords();
 
       let totalAmount = 0;
@@ -1813,11 +1824,18 @@ function doPost(e) {
       });
 
       document.getElementById('backendSyncBtn').addEventListener('click', async () => {
+        const btn = document.getElementById('backendSyncBtn');
         if (!state.apiUrl) {
-          showToast('目前為單機模式，請先點擊「Google 試算表連線設定」');
+          renderBackend();
+          showToast('已重新整理單機資料');
           return;
         }
+        btn.disabled = true;
+        const labelSpan = btn.querySelector('span');
+        if (labelSpan) labelSpan.textContent = '同步中...';
         await cloudGetAll(false);
+        btn.disabled = false;
+        if (labelSpan) labelSpan.textContent = '立即同步';
         renderBackend();
       });
 
@@ -2082,10 +2100,12 @@ function doPost(e) {
         state.backendBatchFilter = e.target.value;
         renderBackendSummaryAndTable();
       });
-      document.getElementById('backendBatchCodeInput').addEventListener('input', (e) => {
+      const onBatchCodeChange = (e) => {
         state.backendBatchCodeFilter = e.target.value;
         renderBackendSummaryAndTable();
-      });
+      };
+      document.getElementById('backendBatchCodeInput').addEventListener('input', onBatchCodeChange);
+      document.getElementById('backendBatchCodeInput').addEventListener('change', onBatchCodeChange);
       document.getElementById('backendDateFilter').addEventListener('change', (e) => {
         state.backendDateFilter = e.target.value;
         renderBackendSummaryAndTable();
