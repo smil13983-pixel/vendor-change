@@ -153,7 +153,7 @@
               <h2 id="loggedVendorName" class="text-base font-bold text-slate-900"></h2>
               <span id="loggedVendorAccountBadge" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium"></span>
             </div>
-            <p class="text-xs text-slate-500 mt-0.5">請輸入各面額袋數，系統將自動換算金額</p>
+            <p class="text-xs text-slate-500 mt-0.5">請輸入各面額份數，系統將依倍數自動換算金額</p>
           </div>
         </div>
         <div class="flex flex-col items-end gap-1">
@@ -195,8 +195,8 @@
             <!-- Bag Inputs -->
             <div>
               <div class="flex items-center justify-between mb-2">
-                <span class="text-xs font-semibold text-slate-700">輸入各面額袋數</span>
-                <span class="text-xs text-slate-500">單位：袋（自動換算金額）</span>
+                <span class="text-xs font-semibold text-slate-700">輸入各面額份數（自動依倍數換算）</span>
+                <span class="text-xs text-slate-500">輸入份數即換算對應倍數金額</span>
               </div>
               <div id="bagInputsContainer" class="space-y-2.5">
                 <!-- Populated dynamically -->
@@ -328,10 +328,10 @@
 
       <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm sm:col-span-2 print-card">
         <div class="flex items-center justify-between text-slate-500 text-xs font-medium mb-2">
-          <span>各面額累計袋數與金額</span>
+          <span>各面額累計份數與金額</span>
           <span id="statRecordCount" class="text-slate-600 font-semibold">共 0 筆登記</span>
         </div>
-        <div id="bagSummaryGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div id="bagSummaryGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           <!-- Populated dynamically -->
         </div>
       </div>
@@ -409,7 +409,7 @@
               <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
                 <th class="py-3 px-4">攤商 / 帳號</th>
                 <th class="py-3 px-4">兌換日期</th>
-                <th class="py-3 px-4">袋數與金額明細</th>
+                <th class="py-3 px-4">份數與金額明細</th>
                 <th class="py-3 px-4 text-right">總金額</th>
                 <th class="py-3 px-4 text-center">狀態</th>
                 <th class="py-3 px-4 text-right no-print">操作</th>
@@ -555,10 +555,12 @@
 
   <script>
     const BAG_DENOMS = [
-      { value: 1,  label: '1元硬幣',  bagAmount: 100,  color: 'bg-orange-100 text-orange-800 border-orange-200' },
-      { value: 5,  label: '5元硬幣',  bagAmount: 1000, color: 'bg-slate-100 text-slate-700 border-slate-200' },
-      { value: 10, label: '10元硬幣', bagAmount: 2000, color: 'bg-blue-50 text-blue-800 border-blue-200' },
-      { value: 50, label: '50元硬幣', bagAmount: 2000, color: 'bg-amber-100 text-amber-800 border-amber-200' }
+      { value: 500, label: '500元鈔票', bagAmount: 1000, unit: '份', subLabel: '1,000 元倍數（每份 1,000 元）', color: 'bg-purple-100 text-purple-800 border-purple-200' },
+      { value: 100, label: '100元鈔票', bagAmount: 1000, unit: '份', subLabel: '1,000 元倍數（每份 1,000 元）', color: 'bg-rose-100 text-rose-800 border-rose-200' },
+      { value: 50,  label: '50元硬幣',  bagAmount: 1000, unit: '份', subLabel: '1,000 元倍數（每份 1,000 元）', color: 'bg-amber-100 text-amber-800 border-amber-200' },
+      { value: 10,  label: '10元硬幣',  bagAmount: 2000, unit: '份', subLabel: '2,000 元倍數（每份 2,000 元）', color: 'bg-blue-50 text-blue-800 border-blue-200' },
+      { value: 5,   label: '5元硬幣',   bagAmount: 2000, unit: '份', subLabel: '2,000 元倍數（每份 2,000 元）', color: 'bg-slate-100 text-slate-700 border-slate-200' },
+      { value: 1,   label: '1元硬幣',   bagAmount: 500,  unit: '份', subLabel: '500 元倍數（每份 500 元）',     color: 'bg-orange-100 text-orange-800 border-orange-200' }
     ];
 
     const STORAGE_KEY = 'vendor_change_portal_v2';
@@ -576,7 +578,7 @@
 
     const GAS_CODE_TEMPLATE = `const SHEET_VENDORS = '攤商帳號';
 const SHEET_RECORDS = '換零紀錄';
-const PROP_REG_MODE = 'manualRegMode';
+const SHEET_SETTINGS = '系統設定';
 
 function ensureSheets_() {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -594,11 +596,30 @@ function ensureSheets_() {
   let rSheet = ss.getSheetByName(SHEET_RECORDS);
   if (!rSheet) {
     rSheet = ss.insertSheet(SHEET_RECORDS);
-    rSheet.appendRow(['id', 'vendorId', 'date', 'bag1', 'bag5', 'bag10', 'bag50', 'total', 'status', 'note', 'updatedAt', 'batchKey']);
-    rSheet.getRange('A1:L1').setFontWeight('bold').setBackground('#fef3c7');
+    rSheet.appendRow(['id', 'vendorId', 'date', 'bag1', 'bag5', 'bag10', 'bag50', 'total', 'status', 'note', 'updatedAt', 'batchKey', 'bag100', 'bag500']);
+    rSheet.getRange('A1:N1').setFontWeight('bold').setBackground('#fef3c7');
     rSheet.getRange('C:C').setNumberFormat('@');
+  } else if (rSheet.getLastColumn() < 14) {
+    rSheet.getRange(1, 12, 1, 3).setValues([['batchKey', 'bag100', 'bag500']]).setFontWeight('bold').setBackground('#fef3c7');
   }
-  return { vSheet, rSheet };
+  let sSheet = ss.getSheetByName(SHEET_SETTINGS);
+  if (!sSheet) {
+    sSheet = ss.insertSheet(SHEET_SETTINGS);
+    sSheet.appendRow(['manualRegMode', 'auto']);
+    sSheet.getRange('A1').setFontWeight('bold').setBackground('#fef3c7');
+  }
+  return { vSheet, rSheet, sSheet };
+}
+
+function getRegMode_(sSheet) {
+  const val = String(sSheet.getRange('B1').getValue() || 'auto').trim();
+  return ['auto', 'open', 'closed'].indexOf(val) !== -1 ? val : 'auto';
+}
+
+function setRegMode_(sSheet, mode) {
+  const valid = ['auto', 'open', 'closed'].indexOf(mode) !== -1 ? mode : 'auto';
+  sSheet.getRange('A1:B1').setValues([['manualRegMode', valid]]);
+  return valid;
 }
 
 function formatDateCell_(val) {
@@ -625,7 +646,7 @@ function readRecords_(rSheet) {
     if (!row[0]) continue;
     list.push({
       id: String(row[0]), vendorId: String(row[1]), date: formatDateCell_(row[2]),
-      bags: { 1: Number(row[3] || 0), 5: Number(row[4] || 0), 10: Number(row[5] || 0), 50: Number(row[6] || 0) },
+      bags: { 1: Number(row[3] || 0), 5: Number(row[4] || 0), 10: Number(row[5] || 0), 50: Number(row[6] || 0), 100: Number(row[12] || 0), 500: Number(row[13] || 0) },
       total: Number(row[7] || 0), status: String(row[8] || 'pending'), note: String(row[9] || ''), updatedAt: String(row[10] || ''), batchKey: String(row[11] || '')
     });
   }
@@ -640,11 +661,14 @@ function doGet(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const { vSheet, rSheet } = ensureSheets_();
+    const { vSheet, rSheet, sSheet } = ensureSheets_();
     const action = (e && e.parameter && e.parameter.action) || 'getAll';
     if (action === 'getAll') {
-      const mode = PropertiesService.getScriptProperties().getProperty(PROP_REG_MODE) || 'auto';
-      return jsonResponse_({ ok: true, vendors: readVendors_(vSheet), records: readRecords_(rSheet), manualRegMode: mode });
+      return jsonResponse_({ ok: true, vendors: readVendors_(vSheet), records: readRecords_(rSheet), manualRegMode: getRegMode_(sSheet) });
+    }
+    if (action === 'setRegMode') {
+      const mode = setRegMode_(sSheet, String((e.parameter && e.parameter.mode) || 'auto'));
+      return jsonResponse_({ ok: true, manualRegMode: mode });
     }
     return jsonResponse_({ ok: false, error: '未知的操作' });
   } catch (err) {
@@ -658,14 +682,11 @@ function doPost(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
-    const { vSheet, rSheet } = ensureSheets_();
+    const { vSheet, rSheet, sSheet } = ensureSheets_();
     const payload = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const action = payload.action;
-
     if (action === 'setRegMode') {
-      const mode = String(payload.mode || 'auto');
-      PropertiesService.getScriptProperties().setProperty(PROP_REG_MODE, mode);
-      return jsonResponse_({ ok: true, manualRegMode: mode });
+      return jsonResponse_({ ok: true, manualRegMode: setRegMode_(sSheet, String(payload.mode || 'auto')) });
     }
     if (action === 'login') {
       const vendors = readVendors_(vSheet);
@@ -676,9 +697,7 @@ function doPost(e) {
     }
     if (action === 'addVendor') {
       const vendors = readVendors_(vSheet);
-      const name = String(payload.name || '').trim();
-      const account = String(payload.account || '').trim();
-      const password = String(payload.password || '');
+      const name = String(payload.name || '').trim(), account = String(payload.account || '').trim(), password = String(payload.password || '');
       if (!name || !account || !password) return jsonResponse_({ ok: false, error: '請填寫完整攤商資料' });
       if (vendors.some(v => v.account.toLowerCase() === account.toLowerCase())) return jsonResponse_({ ok: false, error: '帳號已存在' });
       const id = 'v_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
@@ -696,8 +715,8 @@ function doPost(e) {
     }
     if (action === 'saveRecord') {
       const bags = payload.bags || {};
-      const bag1 = Number(bags[1] || 0), bag5 = Number(bags[5] || 0), bag10 = Number(bags[10] || 0), bag50 = Number(bags[50] || 0);
-      const total = bag1 * 100 + bag5 * 1000 + bag10 * 2000 + bag50 * 2000;
+      const bag1 = Number(bags[1] || 0), bag5 = Number(bags[5] || 0), bag10 = Number(bags[10] || 0), bag50 = Number(bags[50] || 0), bag100 = Number(bags[100] || 0), bag500 = Number(bags[500] || 0);
+      const total = bag1 * 500 + bag5 * 2000 + bag10 * 2000 + bag50 * 1000 + bag100 * 1000 + bag500 * 1000;
       const dateStr = String(payload.date || ''), note = String(payload.note || ''), batchKey = String(payload.batchKey || ''), vendorId = String(payload.vendorId || ''), now = new Date().toISOString();
       const data = rSheet.getDataRange().getValues();
       if (payload.id) {
@@ -706,21 +725,19 @@ function doPost(e) {
             const rowNum = i + 1;
             rSheet.getRange(rowNum, 3).setNumberFormat('@').setValue(dateStr);
             rSheet.getRange(rowNum, 4, 1, 5).setValues([[bag1, bag5, bag10, bag50, total]]);
-            rSheet.getRange(rowNum, 10, 1, 3).setValues([[note, now, batchKey || String(data[i][11] || '')]]);
+            rSheet.getRange(rowNum, 10, 1, 5).setValues([[note, now, batchKey || String(data[i][11] || ''), bag100, bag500]]);
             return jsonResponse_({ ok: true });
           }
         }
       }
       if (batchKey) {
         for (let i = 1; i < data.length; i++) {
-          if (String(data[i][1]) === vendorId && String(data[i][11] || '') === batchKey) {
-            return jsonResponse_({ ok: false, error: '同一區間只能登記一次，請直接修改原有登記' });
-          }
+          if (String(data[i][1]) === vendorId && String(data[i][11] || '') === batchKey) return jsonResponse_({ ok: false, error: '同一區間只能登記一次' });
         }
       }
       const newId = 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
       const rowIdx = rSheet.getLastRow() + 1;
-      rSheet.appendRow([newId, vendorId, dateStr, bag1, bag5, bag10, bag50, total, 'pending', note, now, batchKey]);
+      rSheet.appendRow([newId, vendorId, dateStr, bag1, bag5, bag10, bag50, total, 'pending', note, now, batchKey, bag100, bag500]);
       rSheet.getRange(rowIdx, 3).setNumberFormat('@');
       return jsonResponse_({ ok: true, id: newId });
     }
@@ -762,7 +779,7 @@ function doPost(e) {
       vendors: [...DEFAULT_VENDORS],
       records: [],
       loggedInVendorId: null,
-      frontendBags: { 1: 0, 5: 0, 10: 0, 50: 0 },
+      frontendBags: { 1: 0, 5: 0, 10: 0, 50: 0, 100: 0, 500: 0 },
       backendDateFilter: '',
       manualRegMode: 'auto',
       isAdminLoggedIn: false
@@ -1145,7 +1162,7 @@ function doPost(e) {
               </span>
               <div>
                 <div class="text-xs font-bold text-slate-800">${d.label}</div>
-                <div class="text-[11px] text-slate-500">${d.bagAmount.toLocaleString('zh-TW')} 元 / 袋</div>
+                <div class="text-[11px] text-slate-500">${d.subLabel}</div>
               </div>
             </div>
 
@@ -1197,7 +1214,7 @@ function doPost(e) {
       const total = calcBagTotal(state.frontendBags);
       const totalBags = calcTotalBagCount(state.frontendBags);
       document.getElementById('frontendTotalAmountText').textContent = formatCurrency(total);
-      document.getElementById('frontendTotalBagsText').textContent = `共 ${totalBags} 袋`;
+      document.getElementById('frontendTotalBagsText').textContent = `共 ${totalBags} 份`;
     }
 
     function resetFrontendForm() {
@@ -1210,7 +1227,7 @@ function doPost(e) {
       } else {
         document.getElementById('frontendEditingId').value = '';
         document.getElementById('frontendFormTitle').textContent = '新增本區間換零登記';
-        state.frontendBags = { 1: 0, 5: 0, 10: 0, 50: 0 };
+        state.frontendBags = { 1: 0, 5: 0, 10: 0, 50: 0, 100: 0, 500: 0 };
       }
       renderBagInputs();
       renderScheduleBanner();
@@ -1222,7 +1239,7 @@ function doPost(e) {
         .map(d => {
           const count = Number(bags[d.value]);
           const amt = count * d.bagAmount;
-          return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border ${d.color}">$${d.value} × ${count}袋 (${formatCurrency(amt)})</span>`;
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border ${d.color}">$${d.value} × ${count}${d.unit} (${formatCurrency(amt)})</span>`;
         })
         .join(' ');
     }
@@ -1381,7 +1398,7 @@ function doPost(e) {
 
       let totalAmount = 0;
       let completedAmount = 0;
-      const bagTotals = { 1: 0, 5: 0, 10: 0, 50: 0 };
+      const bagTotals = { 1: 0, 5: 0, 10: 0, 50: 0, 100: 0, 500: 0 };
       const registeredVendorIds = new Set();
 
       filteredRecords.forEach(r => {
@@ -1408,8 +1425,8 @@ function doPost(e) {
         const amt = bags * d.bagAmount;
         return `
           <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-center">
-            <div class="text-[11px] font-semibold text-slate-500">$${d.value} (${d.bagAmount}元/袋)</div>
-            <div class="text-sm font-bold text-slate-900 mt-0.5">${bags} 袋</div>
+            <div class="text-[11px] font-semibold text-slate-500">$${d.value}</div>
+            <div class="text-sm font-bold text-slate-900 mt-0.5">${bags} ${d.unit}</div>
             <div class="text-[11px] font-medium text-amber-700">${formatCurrency(amt)}</div>
           </div>
         `;
@@ -1611,20 +1628,21 @@ function doPost(e) {
         showToast('目前沒有可匯出的登記紀錄');
         return;
       }
-      const headers = ['兌換日期', '攤商帳號', '攤商名稱', '1元(袋)', '5元(袋)', '10元(袋)', '50元(袋)', '總金額(NT$)', '狀態', '備註'];
+      const headers = ['登記日期', '攤商帳號', '攤商名稱', '500元(份)', '100元(份)', '50元(份)', '10元(份)', '5元(份)', '1元(份)', '總金額(NT$)', '狀態'];
       const rows = state.records.map(r => {
         const v = state.vendors.find(item => item.id === r.vendorId) || { account: '', name: '已刪除攤商' };
         return [
           r.date,
           v.account,
           v.name,
-          r.bags[1] || 0,
-          r.bags[5] || 0,
-          r.bags[10] || 0,
+          r.bags[500] || 0,
+          r.bags[100] || 0,
           r.bags[50] || 0,
+          r.bags[10] || 0,
+          r.bags[5] || 0,
+          r.bags[1] || 0,
           r.total,
-          r.status === 'completed' ? '已結清' : '待處理',
-          r.note || ''
+          r.status === 'completed' ? '已結清' : '待處理'
         ];
       });
 
@@ -1661,7 +1679,9 @@ function doPost(e) {
         const mode = e.target.value;
         if (state.apiUrl) {
           try {
-            await cloudPost({ action: 'setRegMode', mode });
+            const res = await fetch(`${state.apiUrl}?action=setRegMode&mode=${encodeURIComponent(mode)}&_t=${Date.now()}`);
+            const data = await res.json();
+            if (!data.ok) throw new Error(data.error || '更新失敗');
           } catch (err) {
             showToast('更新開關失敗：' + err.message);
             e.target.value = state.manualRegMode;
@@ -1858,7 +1878,7 @@ function doPost(e) {
         }
 
         const total = calcBagTotal(state.frontendBags);
-        if (total <= 0) { showToast('請至少輸入 1 袋硬幣'); return; }
+        if (total <= 0) { showToast('請至少輸入 1 份換零項目'); return; }
 
         let editingId = document.getElementById('frontendEditingId').value;
         const existingInBatch = findVendorBatchRecord(state.loggedInVendorId, sched.batchKey);
@@ -1885,13 +1905,13 @@ function doPost(e) {
             const sub = cnt * d.bagAmount;
             return `
               <div class="flex items-center justify-between">
-                <span class="font-medium text-slate-700">${d.label}（${d.bagAmount.toLocaleString('zh-TW')}元/袋）</span>
-                <span class="font-bold text-slate-900">${cnt} 袋 ＝ ${formatCurrency(sub)}</span>
+                <span class="font-medium text-slate-700">${d.label}（${d.subLabel}）</span>
+                <span class="font-bold text-slate-900">${cnt} ${d.unit} ＝ ${formatCurrency(sub)}</span>
               </div>
             `;
           }).join('');
 
-        document.getElementById('submitConfirmTotalBags').textContent = `總袋數：共 ${calcTotalBagCount(pendingSubmission.bags)} 袋`;
+        document.getElementById('submitConfirmTotalBags').textContent = `總份數：共 ${calcTotalBagCount(pendingSubmission.bags)} 份`;
         document.getElementById('submitConfirmTotalAmount').textContent = `總金額：${formatCurrency(total)}`;
         document.getElementById('proceedSubmitConfirmBtn').textContent = editingId ? '確認無誤，儲存修改' : '確認無誤，送出登記';
         document.getElementById('submitConfirmModal').classList.remove('hidden');
