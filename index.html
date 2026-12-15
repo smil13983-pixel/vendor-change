@@ -1,0 +1,1900 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>攤商換零登記系統（Google 試算表雲端同步版）</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+    @media print {
+      .no-print { display: none !important; }
+      body { background-color: #ffffff; }
+      .print-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="coins" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <h1 id="eventTitleDisplay" class="text-base sm:text-lg font-bold text-slate-900 truncate">攤商換零登記系統</h1>
+            <button id="editTitleBtn" type="button" title="編輯活動名稱" class="text-slate-400 hover:text-amber-600 p-1 rounded-md transition-colors">
+              <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+            </button>
+            <button id="headerCloudBadgeBtn" type="button" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition-colors">
+              <span id="cloudStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+              <span id="cloudStatusText">單機模式</span>
+            </button>
+          </div>
+          <p id="todayDateDisplay" class="text-xs text-slate-500 truncate"></p>
+        </div>
+      </div>
+
+      <!-- Mode Switcher: 前台 / 後台 -->
+      <div class="flex items-center gap-2">
+        <div class="inline-flex p-1 bg-slate-100 rounded-xl border border-slate-200">
+          <button id="switchFrontendBtn" type="button" class="px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all flex items-center gap-1.5">
+            <i data-lucide="store" class="w-4 h-4"></i>
+            <span>前台（攤商登記）</span>
+          </button>
+          <button id="switchBackendBtn" type="button" class="px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-4 h-4"></i>
+            <span>後台（管理總覽）</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== FRONTEND VIEW (前台) ==================== -->
+  <main id="frontendView" class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5">
+
+    <!-- Weekly Schedule Notice Card -->
+    <section id="scheduleNoticeCard" class="bg-white rounded-2xl border border-amber-200 p-4 sm:p-5 shadow-sm">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="calendar-clock" class="w-5 h-5 text-amber-600"></i>
+          <h2 class="text-sm sm:text-base font-bold text-slate-900">每週換零開放與作業時程（一週兩次）</h2>
+        </div>
+        <span id="scheduleStatusBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"></span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+        <div class="rounded-xl bg-amber-50/80 border border-amber-100 p-3">
+          <div class="font-bold text-amber-900 mb-0.5">1. 開放登記區間（每區間限登記 1 次）</div>
+          <div class="text-amber-800">區間一：週二 21:00 ～ 週四 12:00</div>
+          <div class="text-amber-800">區間二：週五 21:00 ～ 週一 12:00</div>
+          <div class="text-[11px] text-amber-700 mt-0.5">同一區間僅能修改原登記，不可重複新增</div>
+        </div>
+        <div class="rounded-xl bg-blue-50/80 border border-blue-100 p-3">
+          <div class="font-bold text-blue-900 mb-0.5">2. 繳鈔時間</div>
+          <div class="text-blue-800">週一及週四 <strong class="font-bold">18:00 前</strong></div>
+          <div class="text-[11px] text-blue-700 mt-0.5">請至辦公室繳交現金</div>
+        </div>
+        <div class="rounded-xl bg-emerald-50/80 border border-emerald-100 p-3">
+          <div class="font-bold text-emerald-900 mb-0.5">3. 取零時間</div>
+          <div class="text-emerald-800">週二及週五 <strong class="font-bold">14:00–17:00</strong></div>
+          <div class="text-[11px] text-emerald-700 mt-0.5">請依時段至辦公室領取零錢</div>
+        </div>
+      </div>
+      <p id="scheduleNextWindowHint" class="text-xs text-slate-600 mt-2.5"></p>
+    </section>
+
+    <!-- Vendor Login Card -->
+    <section id="vendorLoginSection" class="max-w-md mx-auto mt-6 bg-white rounded-2xl border border-slate-200 p-6 sm:p-7 shadow-sm">
+      <div class="text-center mb-6">
+        <div class="w-12 h-12 mx-auto rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center mb-3 border border-amber-100">
+          <i data-lucide="user-check" class="w-6 h-6"></i>
+        </div>
+        <h2 class="text-lg font-bold text-slate-900">攤商登入</h2>
+        <p class="text-xs text-slate-500 mt-1">請輸入後台配發的攤商帳號與密碼進行換零登記</p>
+      </div>
+
+      <form id="vendorLoginForm" class="space-y-4">
+        <div>
+          <label for="loginAccountInput" class="block text-xs font-semibold text-slate-700 mb-1.5">攤商帳號</label>
+          <input id="loginAccountInput" type="text" required placeholder="請輸入帳號（例如：A01）" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white" />
+        </div>
+        <div>
+          <label for="loginPasswordInput" class="block text-xs font-semibold text-slate-700 mb-1.5">密碼</label>
+          <input id="loginPasswordInput" type="password" required placeholder="請輸入密碼" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white" />
+        </div>
+
+        <div id="loginErrorMsg" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
+
+        <button id="loginSubmitBtn" type="submit" class="w-full py-2.5 px-4 bg-amber-500 hover:bg-amber-600 text-white font-semibold text-sm rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2">
+          <i data-lucide="log-in" class="w-4 h-4"></i>
+          <span>登入前台</span>
+        </button>
+      </form>
+
+      <!-- Quick Demo Vendor Accounts -->
+      <div class="mt-6 pt-5 border-t border-slate-100">
+        <p class="text-[11px] font-medium text-slate-500 mb-2">快速填入測試帳號（預設密碼 1234）：</p>
+        <div id="quickLoginAccountsWrap" class="flex flex-wrap gap-1.5">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Vendor Logged-In Workspace -->
+    <section id="vendorDashboardSection" class="hidden space-y-6">
+      <!-- Logged-in Vendor Banner -->
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-xl bg-amber-100 text-amber-700 font-bold flex items-center justify-center text-sm shrink-0">
+            <i data-lucide="store" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h2 id="loggedVendorName" class="text-base font-bold text-slate-900"></h2>
+              <span id="loggedVendorAccountBadge" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium"></span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">請選擇兌換日期並輸入各面額袋數，系統將自動換算金額</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="frontendSyncBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-xl transition-colors">
+            <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            <span>同步資料</span>
+          </button>
+          <button id="vendorLogoutBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition-colors">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+            <span>登出帳號</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Bag Registration Form -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-sm">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+              <i data-lucide="calculator" class="w-5 h-5 text-amber-500"></i>
+              <span id="frontendFormTitle">填寫換零申請</span>
+            </h3>
+            <button id="frontendResetBtn" type="button" class="text-xs text-slate-500 hover:text-slate-800 underline">歸零重填</button>
+          </div>
+
+          <div id="batchEditNotice" class="hidden mb-4 rounded-xl bg-indigo-50 border border-indigo-200 px-3.5 py-2.5 text-xs text-indigo-800 flex items-start gap-2">
+            <i data-lucide="info" class="w-4 h-4 text-indigo-600 shrink-0 mt-0.5"></i>
+            <span id="batchEditNoticeText"></span>
+          </div>
+
+          <form id="frontendRegisterForm" class="space-y-4">
+            <input type="hidden" id="frontendEditingId" value="" />
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="exchangeDateInput" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                  兌換日期 <span class="text-rose-500">*</span>
+                </label>
+                <input id="exchangeDateInput" type="date" required class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white" />
+              </div>
+              <div>
+                <label for="frontendNoteInput" class="block text-xs font-semibold text-slate-700 mb-1.5">備註（選填）</label>
+                <input id="frontendNoteInput" type="text" placeholder="例：開攤前先換" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white" />
+              </div>
+            </div>
+
+            <!-- Bag Inputs -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-semibold text-slate-700">輸入各面額袋數</span>
+                <span class="text-xs text-slate-500">單位：袋（自動換算金額）</span>
+              </div>
+              <div id="bagInputsContainer" class="space-y-2.5">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <!-- Total Preview Box -->
+            <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex items-center justify-between">
+              <div>
+                <div class="text-xs font-semibold text-amber-800">兌換總金額</div>
+                <div id="frontendTotalBagsText" class="text-xs text-amber-700 mt-0.5">共 0 袋</div>
+              </div>
+              <div id="frontendTotalAmountText" class="text-2xl font-bold text-amber-700">NT$ 0</div>
+            </div>
+
+            <button id="frontendSubmitBtn" type="submit" class="w-full py-3 px-4 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-semibold text-sm rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2">
+              <i data-lucide="check-circle" class="w-4 h-4"></i>
+              <span id="frontendSubmitText">送出換零登記</span>
+            </button>
+          </form>
+        </div>
+
+        <!-- Vendor's Own Submitted Records -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <h3 class="text-base font-bold text-slate-900 mb-1">我的登記紀錄</h3>
+          <p class="text-xs text-slate-500 mb-4">您已送出的換零申請明細</p>
+          <div id="vendorOwnRecordsList" class="space-y-3">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== BACKEND VIEW (後台) ==================== -->
+  <main id="backendView" class="hidden flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Backend Action Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 no-print">
+      <div class="flex flex-wrap items-center gap-2">
+        <label for="backendDateFilter" class="text-xs font-semibold text-slate-600">篩選日期：</label>
+        <input id="backendDateFilter" type="date" class="px-3 py-1.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500" />
+        <button id="backendAllDatesBtn" type="button" class="px-3 py-1.5 text-xs font-medium bg-slate-200 text-slate-700 hover:bg-slate-300 rounded-lg transition-colors">顯示全部日期</button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg cursor-pointer select-none">
+          <input id="adminOverrideScheduleCheckbox" type="checkbox" class="rounded text-amber-500 focus:ring-amber-500" />
+          <span>允許非時段登記（補登/測試）</span>
+        </label>
+        <button id="openCloudModalBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded-lg transition-colors">
+          <i data-lucide="cloud" class="w-4 h-4"></i>
+          <span>Google 試算表連線設定</span>
+        </button>
+        <button id="backendSyncBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+          <span>立即同步</span>
+        </button>
+        <button id="exportCsvBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition-colors">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>匯出 CSV</span>
+        </button>
+        <button id="printBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          <span>列印</span>
+        </button>
+        <button id="clearAllRecordsBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-rose-600 bg-rose-50 hover:bg-rose-100 rounded-lg transition-colors">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          <span>清空登記紀錄</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Summary KPI Cards -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm print-card">
+        <div class="flex items-center justify-between text-slate-500 text-xs font-medium mb-1">
+          <span>累計換零總金額</span>
+          <i data-lucide="banknote" class="w-4 h-4 text-amber-500"></i>
+        </div>
+        <div id="statTotalAmount" class="text-2xl font-bold text-slate-900">NT$ 0</div>
+        <div id="statCompletedAmount" class="text-xs text-emerald-600 font-medium mt-1">已結清：NT$ 0</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm print-card">
+        <div class="flex items-center justify-between text-slate-500 text-xs font-medium mb-1">
+          <span>攤商登記進度</span>
+          <i data-lucide="users" class="w-4 h-4 text-blue-500"></i>
+        </div>
+        <div id="statVendorProgress" class="text-2xl font-bold text-slate-900">0 / 0 攤</div>
+        <div id="statUnregisteredCount" class="text-xs text-rose-600 font-medium mt-1">尚未登記：0 攤</div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm sm:col-span-2 print-card">
+        <div class="flex items-center justify-between text-slate-500 text-xs font-medium mb-2">
+          <span>各面額累計袋數與金額</span>
+          <span id="statRecordCount" class="text-slate-600 font-semibold">共 0 筆登記</span>
+        </div>
+        <div id="bagSummaryGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </section>
+
+    <!-- Backend Content Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left: Add / Manage Vendor Accounts -->
+      <section class="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-sm no-print">
+        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2 mb-4">
+          <i data-lucide="user-plus" class="w-5 h-5 text-amber-500"></i>
+          <span>新增攤商帳號密碼</span>
+        </h2>
+
+        <form id="addVendorForm" class="space-y-3">
+          <div>
+            <label for="newVendorName" class="block text-xs font-semibold text-slate-700 mb-1">攤商名稱 / 攤位 <span class="text-rose-500">*</span></label>
+            <input id="newVendorName" type="text" required placeholder="例如：D05 黃金地瓜球" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label for="newVendorAccount" class="block text-xs font-semibold text-slate-700 mb-1">登入帳號 <span class="text-rose-500">*</span></label>
+              <input id="newVendorAccount" type="text" required placeholder="例：D05" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white" />
+            </div>
+            <div>
+              <label for="newVendorPassword" class="block text-xs font-semibold text-slate-700 mb-1">登入密碼 <span class="text-rose-500">*</span></label>
+              <input id="newVendorPassword" type="text" required placeholder="例：1234" class="w-full px-3 py-2 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white" />
+            </div>
+          </div>
+          <button id="addVendorSubmitBtn" type="submit" class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm rounded-xl transition-colors flex items-center justify-center gap-1.5">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>新增攤商帳號</span>
+          </button>
+        </form>
+
+        <div class="mt-5 pt-4 border-t border-slate-100">
+          <div class="flex items-center justify-between mb-2.5">
+            <h3 class="text-xs font-bold text-slate-700">現有攤商帳號列表</h3>
+            <span id="vendorAccountCountBadge" class="text-[11px] text-slate-500">0 家</span>
+          </div>
+          <div id="vendorAccountsList" class="space-y-2 max-h-72 overflow-y-auto pr-1">
+            <!-- Populated dynamically -->
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: All Vendors Registration Status Table -->
+      <section class="lg:col-span-8 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-card">
+        <div class="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">攤商登記資料總表</h2>
+            <p class="text-xs text-slate-500 mt-0.5">顯示所有攤商的登記明細，尚未填寫者標示為「尚未登記」</p>
+          </div>
+
+          <div class="flex items-center gap-2 no-print">
+            <div class="relative flex-1 sm:w-44">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2"></i>
+              <input id="backendSearchInput" type="text" placeholder="搜尋攤商名稱/帳號..." class="w-full pl-9 pr-3 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500 focus:bg-white" />
+            </div>
+            <select id="backendStatusFilter" class="px-2.5 py-1.5 text-sm bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500">
+              <option value="all">全部攤商</option>
+              <option value="registered">已登記</option>
+              <option value="unregistered">尚未登記</option>
+              <option value="pending">待處理</option>
+              <option value="completed">已結清</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Desktop Table -->
+        <div id="backendTableWrap" class="hidden md:block overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600">
+                <th class="py-3 px-4">攤商 / 帳號</th>
+                <th class="py-3 px-4">兌換日期</th>
+                <th class="py-3 px-4">袋數與金額明細</th>
+                <th class="py-3 px-4 text-right">總金額</th>
+                <th class="py-3 px-4 text-center">狀態</th>
+                <th class="py-3 px-4 text-right no-print">操作</th>
+              </tr>
+            </thead>
+            <tbody id="backendTableBody" class="divide-y divide-slate-100 text-sm">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Mobile Card List -->
+        <div id="backendMobileList" class="md:hidden divide-y divide-slate-100">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Modal: Google Sheets Cloud Sync Settings -->
+  <div id="cloudModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-5 sm:p-6 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+          <i data-lucide="cloud" class="w-5 h-5 text-indigo-600"></i>
+          <span>Google 試算表雲端同步設定</span>
+        </h3>
+        <button id="closeCloudModalBtn" type="button" class="text-slate-400 hover:text-slate-700">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-600 leading-relaxed">
+        貼上您的 <strong>Google Apps Script 網頁應用程式網址</strong>，即可讓不同手機、電腦上的攤商登入並填寫，所有資料會即時寫入您的 Google 試算表。
+      </p>
+
+      <div class="space-y-2">
+        <label for="cloudApiUrlInput" class="block text-xs font-semibold text-slate-700">Apps Script 網址（Web App URL）</label>
+        <input id="cloudApiUrlInput" type="url" placeholder="https://script.google.com/macros/s/xxxxxx/exec" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white" />
+      </div>
+
+      <div id="shareUrlBox" class="hidden rounded-xl bg-emerald-50 border border-emerald-200 p-3 space-y-1.5">
+        <div class="text-xs font-semibold text-emerald-800">攤商專用連線網址（已自動帶入雲端設定）：</div>
+        <div class="flex items-center gap-2">
+          <input id="shareUrlInput" type="text" readonly class="flex-1 px-2.5 py-1.5 text-xs bg-white border border-emerald-200 rounded-lg text-slate-700" />
+          <button id="copyShareUrlBtn" type="button" class="px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shrink-0">複製網址</button>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+        <button id="disconnectCloudBtn" type="button" class="px-3 py-2 text-xs font-medium text-rose-600 hover:bg-rose-50 rounded-lg">切回單機模式</button>
+        <div class="flex items-center gap-2">
+          <button id="testSaveCloudBtn" type="button" class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs">儲存並測試連線</button>
+        </div>
+      </div>
+
+      <!-- Setup Instructions & Copy Code.gs -->
+      <div class="pt-4 border-t border-slate-200 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-800">如何取得 Apps Script 網址？（5 步驟完成）</span>
+          <button id="copyGasCodeBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>一鍵複製 Code.gs 程式碼</span>
+          </button>
+        </div>
+        <ol class="text-xs text-slate-600 space-y-1 list-decimal list-inside leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <li>開啟 Google 試算表 → 上方選單「<strong>擴充功能</strong>」→「<strong>Apps Script</strong>」。</li>
+          <li>點擊上方「一鍵複製 Code.gs 程式碼」，取代編輯器內所有內容並儲存。</li>
+          <li>點選右上角「<strong>部署</strong>」→「<strong>新增部署作業</strong>」，類型選「<strong>網頁應用程式</strong>」。</li>
+          <li>「執行身分」選「<strong>我</strong>」，「誰可以存取」選「<strong>所有人</strong>」，點擊部署並完成授權。</li>
+          <li>複製產生的 <code>/exec</code> 網址貼回上方欄位，按下「儲存並測試連線」即可！</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Edit Event Title -->
+  <div id="titleModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <h3 class="text-base font-bold text-slate-900">編輯活動 / 市集名稱</h3>
+      <input id="modalTitleInput" type="text" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500" placeholder="例如：假日市集換零" />
+      <div class="flex justify-end gap-2">
+        <button id="cancelTitleModalBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">取消</button>
+        <button id="saveTitleModalBtn" type="button" class="px-4 py-2 text-sm font-medium text-white bg-amber-500 hover:bg-amber-600 rounded-lg">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Action -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 shadow-xl space-y-4">
+      <div class="flex items-center gap-3 text-rose-600">
+        <div class="w-10 h-10 rounded-full bg-rose-50 flex items-center justify-center shrink-0">
+          <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h3 id="confirmModalTitle" class="text-base font-bold text-slate-900">確定要執行此操作？</h3>
+          <p id="confirmModalDesc" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button id="cancelConfirmBtn" type="button" class="px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 rounded-lg">取消</button>
+        <button id="proceedConfirmBtn" type="button" class="px-4 py-2 text-sm font-medium text-white bg-rose-600 hover:bg-rose-700 rounded-lg">確定執行</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-3 rounded-xl bg-slate-900 text-white text-sm shadow-lg transition-all no-print">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
+    <span id="toastMessage">已更新</span>
+  </div>
+
+  <script>
+    const BAG_DENOMS = [
+      { value: 1,  label: '1元硬幣',  bagAmount: 100,  color: 'bg-orange-100 text-orange-800 border-orange-200' },
+      { value: 5,  label: '5元硬幣',  bagAmount: 1000, color: 'bg-slate-100 text-slate-700 border-slate-200' },
+      { value: 10, label: '10元硬幣', bagAmount: 2000, color: 'bg-blue-50 text-blue-800 border-blue-200' },
+      { value: 50, label: '50元硬幣', bagAmount: 2000, color: 'bg-amber-100 text-amber-800 border-amber-200' }
+    ];
+
+    const STORAGE_KEY = 'vendor_change_portal_v2';
+    const API_URL_KEY = 'vendor_change_gas_url_v1';
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbx_c_RTt9cwoocT1ufd5YRVLufgqG59G4qgIypFHV0hJvCGYzAKqKgwLfsLuSJGZ0_sjw/exec';
+
+    const DEFAULT_VENDORS = [
+      { id: 'v_a01', account: 'A01', password: '1234', name: 'A01 阿明臭豆腐' },
+      { id: 'v_b02', account: 'B02', password: '1234', name: 'B02 泰式奶茶' },
+      { id: 'v_c03', account: 'C03', password: '1234', name: 'C03 手工地瓜球' }
+    ];
+
+    const GAS_CODE_TEMPLATE = `const SHEET_VENDORS = '攤商帳號';
+const SHEET_RECORDS = '換零紀錄';
+
+function ensureSheets_() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  let vSheet = ss.getSheetByName(SHEET_VENDORS);
+  if (!vSheet) {
+    vSheet = ss.insertSheet(SHEET_VENDORS);
+    vSheet.appendRow(['id', 'account', 'password', 'name', 'createdAt']);
+    vSheet.getRange('A1:E1').setFontWeight('bold').setBackground('#fef3c7');
+    vSheet.getRange('B:C').setNumberFormat('@');
+    const now = new Date().toISOString();
+    vSheet.appendRow(['v_a01', 'A01', '1234', 'A01 阿明臭豆腐', now]);
+    vSheet.appendRow(['v_b02', 'B02', '1234', 'B02 泰式奶茶', now]);
+    vSheet.appendRow(['v_c03', 'C03', '1234', 'C03 手工地瓜球', now]);
+  }
+  let rSheet = ss.getSheetByName(SHEET_RECORDS);
+  if (!rSheet) {
+    rSheet = ss.insertSheet(SHEET_RECORDS);
+    rSheet.appendRow(['id', 'vendorId', 'date', 'bag1', 'bag5', 'bag10', 'bag50', 'total', 'status', 'note', 'updatedAt', 'batchKey']);
+    rSheet.getRange('A1:L1').setFontWeight('bold').setBackground('#fef3c7');
+    rSheet.getRange('C:C').setNumberFormat('@');
+  }
+  return { vSheet, rSheet };
+}
+
+function formatDateCell_(val) {
+  if (!val) return '';
+  if (val instanceof Date) return Utilities.formatDate(val, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return String(val).trim();
+}
+
+function readVendors_(vSheet) {
+  const data = vSheet.getDataRange().getValues();
+  const list = [];
+  for (let i = 1; i < data.length; i++) {
+    if (!data[i][0]) continue;
+    list.push({ id: String(data[i][0]), account: String(data[i][1]), password: String(data[i][2]), name: String(data[i][3]) });
+  }
+  return list;
+}
+
+function readRecords_(rSheet) {
+  const data = rSheet.getDataRange().getValues();
+  const list = [];
+  for (let i = 1; i < data.length; i++) {
+    const row = data[i];
+    if (!row[0]) continue;
+    list.push({
+      id: String(row[0]), vendorId: String(row[1]), date: formatDateCell_(row[2]),
+      bags: { 1: Number(row[3] || 0), 5: Number(row[4] || 0), 10: Number(row[5] || 0), 50: Number(row[6] || 0) },
+      total: Number(row[7] || 0), status: String(row[8] || 'pending'), note: String(row[9] || ''), updatedAt: String(row[10] || ''), batchKey: String(row[11] || '')
+    });
+  }
+  return list.reverse();
+}
+
+function jsonResponse_(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const { vSheet, rSheet } = ensureSheets_();
+    const action = (e && e.parameter && e.parameter.action) || 'getAll';
+    if (action === 'getAll') {
+      return jsonResponse_({ ok: true, vendors: readVendors_(vSheet), records: readRecords_(rSheet) });
+    }
+    return jsonResponse_({ ok: false, error: '未知的操作' });
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: err.message });
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function doPost(e) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const { vSheet, rSheet } = ensureSheets_();
+    const payload = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    const action = payload.action;
+
+    if (action === 'login') {
+      const vendors = readVendors_(vSheet);
+      const acc = String(payload.account || '').trim().toLowerCase();
+      const pwd = String(payload.password || '');
+      const found = vendors.find(v => v.account.toLowerCase() === acc && v.password === pwd);
+      return found ? jsonResponse_({ ok: true, vendor: found }) : jsonResponse_({ ok: false, error: '帳號或密碼錯誤' });
+    }
+    if (action === 'addVendor') {
+      const vendors = readVendors_(vSheet);
+      const name = String(payload.name || '').trim();
+      const account = String(payload.account || '').trim();
+      const password = String(payload.password || '');
+      if (!name || !account || !password) return jsonResponse_({ ok: false, error: '請填寫完整攤商資料' });
+      if (vendors.some(v => v.account.toLowerCase() === account.toLowerCase())) return jsonResponse_({ ok: false, error: '帳號已存在' });
+      const id = 'v_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+      const rowIdx = vSheet.getLastRow() + 1;
+      vSheet.appendRow([id, account, password, name, new Date().toISOString()]);
+      vSheet.getRange(rowIdx, 2, 1, 2).setNumberFormat('@');
+      return jsonResponse_({ ok: true, vendor: { id, account, password, name } });
+    }
+    if (action === 'deleteVendor') {
+      const data = vSheet.getDataRange().getValues();
+      for (let i = 1; i < data.length; i++) {
+        if (String(data[i][0]) === String(payload.id || '')) { vSheet.deleteRow(i + 1); break; }
+      }
+      return jsonResponse_({ ok: true });
+    }
+    if (action === 'saveRecord') {
+      const bags = payload.bags || {};
+      const bag1 = Number(bags[1] || 0), bag5 = Number(bags[5] || 0), bag10 = Number(bags[10] || 0), bag50 = Number(bags[50] || 0);
+      const total = bag1 * 100 + bag5 * 1000 + bag10 * 2000 + bag50 * 2000;
+      const dateStr = String(payload.date || ''), note = String(payload.note || ''), batchKey = String(payload.batchKey || ''), vendorId = String(payload.vendorId || ''), now = new Date().toISOString();
+      const data = rSheet.getDataRange().getValues();
+      if (payload.id) {
+        for (let i = 1; i < data.length; i++) {
+          if (String(data[i][0]) === String(payload.id)) {
+            const rowNum = i + 1;
+            rSheet.getRange(rowNum, 3).setNumberFormat('@').setValue(dateStr);
+            rSheet.getRange(rowNum, 4, 1, 5).setValues([[bag1, bag5, bag10, bag50, total]]);
+            rSheet.getRange(rowNum, 10, 1, 3).setValues([[note, now, batchKey || String(data[i][11] || '')]]);
+            return jsonResponse_({ ok: true });
+          }
+        }
+      }
+      if (batchKey) {
+        for (let i = 1; i < data.length; i++) {
+          if (String(data[i][1]) === vendorId && String(data[i][11] || '') === batchKey) {
+            return jsonResponse_({ ok: false, error: '同一區間只能登記一次，請直接修改原有登記' });
+          }
+        }
+      }
+      const newId = 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+      const rowIdx = rSheet.getLastRow() + 1;
+      rSheet.appendRow([newId, vendorId, dateStr, bag1, bag5, bag10, bag50, total, 'pending', note, now, batchKey]);
+      rSheet.getRange(rowIdx, 3).setNumberFormat('@');
+      return jsonResponse_({ ok: true, id: newId });
+    }
+    if (action === 'toggleStatus') {
+      const data = rSheet.getDataRange().getValues();
+      for (let i = 1; i < data.length; i++) {
+        if (String(data[i][0]) === String(payload.id || '')) {
+          const nextStatus = String(data[i][8]) === 'completed' ? 'pending' : 'completed';
+          rSheet.getRange(i + 1, 9).setValue(nextStatus);
+          return jsonResponse_({ ok: true, status: nextStatus });
+        }
+      }
+      return jsonResponse_({ ok: false, error: '找不到紀錄' });
+    }
+    if (action === 'deleteRecord') {
+      const data = rSheet.getDataRange().getValues();
+      for (let i = 1; i < data.length; i++) {
+        if (String(data[i][0]) === String(payload.id || '')) { rSheet.deleteRow(i + 1); break; }
+      }
+      return jsonResponse_({ ok: true });
+    }
+    if (action === 'clearRecords') {
+      const lastRow = rSheet.getLastRow();
+      if (lastRow > 1) rSheet.deleteRows(2, lastRow - 1);
+      return jsonResponse_({ ok: true });
+    }
+    return jsonResponse_({ ok: false, error: '未知的操作' });
+  } catch (err) {
+    return jsonResponse_({ ok: false, error: err.message });
+  } finally {
+    lock.releaseLock();
+  }
+}`;
+
+    let state = {
+      mode: 'frontend',
+      eventTitle: '攤商換零登記系統',
+      apiUrl: DEFAULT_API_URL,
+      vendors: [...DEFAULT_VENDORS],
+      records: [],
+      loggedInVendorId: null,
+      frontendBags: { 1: 0, 5: 0, 10: 0, 50: 0 },
+      backendDateFilter: '',
+      adminOverrideSchedule: false
+    };
+
+    function toISODateLocal(d) {
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function getScheduleWindowInfo(now = new Date()) {
+      const day = now.getDay(); // 0=Sun, 1=Mon, 2=Tue, 3=Wed, 4=Thu, 5=Fri, 6=Sat
+      const hour = now.getHours();
+
+      const isThuBatch = (day === 2 && hour >= 21) || (day === 3) || (day === 4 && hour < 12);
+      const isMonBatch = (day === 5 && hour >= 21) || (day === 6) || (day === 0) || (day === 1 && hour < 12);
+      const isOpen = isThuBatch || isMonBatch;
+
+      const dayNames = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+      let nextOpenLabel = '';
+      let badgeOpenText = '目前開放登記中';
+
+      // Determine active or upcoming batchKey (Thu or Mon deadline date)
+      const isUpcomingThu = isThuBatch || day === 1 || day === 2;
+      const targetDeadlineDay = isUpcomingThu ? 4 : 1;
+      const daysToDeadline = (targetDeadlineDay - day + 7) % 7;
+      const deadlineDate = new Date(now);
+      deadlineDate.setDate(now.getDate() + daysToDeadline);
+
+      const startOffset = isUpcomingThu ? -2 : -3;
+      const startDate = new Date(deadlineDate);
+      startDate.setDate(deadlineDate.getDate() + startOffset);
+
+      const batchKey = `${toISODateLocal(deadlineDate)}_${isUpcomingThu ? 'THU' : 'MON'}`;
+      const batchLabel = `${startDate.getMonth() + 1}/${startDate.getDate()}(${dayNames[startDate.getDay()].slice(1)}) 21:00 ～ ${deadlineDate.getMonth() + 1}/${deadlineDate.getDate()}(${dayNames[targetDeadlineDay].slice(1)}) 12:00`;
+
+      if (isOpen) {
+        const dMm = deadlineDate.getMonth() + 1;
+        const dDd = deadlineDate.getDate();
+        const deadlineLabel = `${dMm}/${dDd}（${dayNames[targetDeadlineDay]}）12:00`;
+        const pickupDay = isThuBatch ? '週五' : '週二';
+        badgeOpenText = `開放登記中（${dayNames[targetDeadlineDay]} 12:00 截止）`;
+        nextOpenLabel = `目前區間：${batchLabel}（每攤限登記 1 次，截止前可修改）。請於 ${dayNames[targetDeadlineDay]} 18:00 前繳鈔，${pickupDay} 14:00–17:00 取零。`;
+      } else {
+        const targetOpenDay = (day === 1 || day === 2) ? 2 : 5;
+        const daysToOpen = (targetOpenDay - day + 7) % 7;
+        const nextOpenDate = new Date(now);
+        nextOpenDate.setDate(now.getDate() + daysToOpen);
+        const oMm = nextOpenDate.getMonth() + 1;
+        const oDd = nextOpenDate.getDate();
+        nextOpenLabel = `目前非開放登記時段，請等待下次開放：${oMm}/${oDd}（${dayNames[targetOpenDay]}）21:00 起。`;
+      }
+
+      return {
+        isOpen,
+        isOverride: state.adminOverrideSchedule,
+        canSubmit: isOpen || state.adminOverrideSchedule,
+        nextOpenLabel,
+        badgeOpenText,
+        batchKey,
+        batchLabel
+      };
+    }
+
+    function getRecordBatchKey(rec) {
+      if (rec.batchKey) return rec.batchKey;
+      if (!rec.date) return '';
+      const parts = rec.date.split('-').map(Number);
+      if (parts.length !== 3) return '';
+      const d = new Date(parts[0], parts[1] - 1, parts[2], 10, 0, 0);
+      return getScheduleWindowInfo(d).batchKey;
+    }
+
+    function findVendorBatchRecord(vendorId, batchKey) {
+      return state.records.find(r => r.vendorId === vendorId && getRecordBatchKey(r) === batchKey) || null;
+    }
+
+    function renderScheduleBanner() {
+      const info = getScheduleWindowInfo();
+      const badge = document.getElementById('scheduleStatusBadge');
+      const hint = document.getElementById('scheduleNextWindowHint');
+      const submitBtn = document.getElementById('frontendSubmitBtn');
+      const submitText = document.getElementById('frontendSubmitText');
+
+      if (info.isOpen) {
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        badge.textContent = info.badgeOpenText;
+      } else if (info.isOverride) {
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200';
+        badge.textContent = '管理員已開啟補登 / 測試模式';
+      } else {
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200';
+        badge.textContent = '非登記時段（暫停送出）';
+      }
+
+      hint.textContent = info.isOverride && !info.isOpen
+        ? `${info.nextOpenLabel}（目前由後台開啟補登／測試權限，可正常送出）`
+        : info.nextOpenLabel;
+
+      if (submitBtn && submitText) {
+        const isEditing = Boolean(document.getElementById('frontendEditingId').value);
+        if (!info.canSubmit) {
+          submitBtn.disabled = true;
+          submitBtn.className = 'w-full py-3 px-4 bg-slate-300 text-slate-600 cursor-not-allowed font-semibold text-sm rounded-xl flex items-center justify-center gap-2';
+          submitText.textContent = '非登記時段（週二、週五 21:00 後開放）';
+        } else {
+          submitBtn.disabled = false;
+          submitBtn.className = 'w-full py-3 px-4 bg-amber-500 hover:bg-amber-600 active:bg-amber-700 text-white font-semibold text-sm rounded-xl shadow-sm transition-colors flex items-center justify-center gap-2';
+          submitText.textContent = isEditing ? '儲存變更' : '送出換零登記';
+        }
+      }
+    }
+
+    let confirmActionCallback = null;
+    let toastTimer = null;
+
+    function getTodayISO() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function loadLocalState() {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const urlApi = params.get('api');
+        if (urlApi && urlApi.startsWith('https://')) {
+          state.apiUrl = urlApi.trim();
+          localStorage.setItem(API_URL_KEY, state.apiUrl);
+        } else {
+          const savedApi = localStorage.getItem(API_URL_KEY);
+          if (savedApi === '__DISCONNECTED__') {
+            state.apiUrl = '';
+          } else if (savedApi) {
+            state.apiUrl = savedApi;
+          } else {
+            state.apiUrl = DEFAULT_API_URL;
+          }
+        }
+
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed.eventTitle) state.eventTitle = parsed.eventTitle;
+          if (!state.apiUrl && Array.isArray(parsed.vendors) && parsed.vendors.length > 0) {
+            state.vendors = parsed.vendors;
+          }
+          if (!state.apiUrl && Array.isArray(parsed.records)) {
+            state.records = parsed.records;
+          }
+          if (parsed.loggedInVendorId) state.loggedInVendorId = parsed.loggedInVendorId;
+        }
+      } catch (e) {
+        // Ignore storage errors
+      }
+    }
+
+    function saveLocalState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          eventTitle: state.eventTitle,
+          vendors: state.vendors,
+          records: state.records,
+          loggedInVendorId: state.loggedInVendorId
+        }));
+      } catch (e) {}
+    }
+
+    function updateCloudBadge() {
+      const dot = document.getElementById('cloudStatusDot');
+      const txt = document.getElementById('cloudStatusText');
+      if (state.apiUrl) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500';
+        txt.textContent = 'Google 試算表已連線';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        txt.textContent = '單機模式';
+      }
+    }
+
+    async function cloudGetAll(silent = false) {
+      if (!state.apiUrl) return false;
+      try {
+        const res = await fetch(`${state.apiUrl}?action=getAll&_t=${Date.now()}`);
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.error || '讀取失敗');
+        state.vendors = Array.isArray(data.vendors) ? data.vendors : [];
+        state.records = Array.isArray(data.records) ? data.records : [];
+        if (!silent) showToast('已從 Google 試算表同步最新資料');
+        return true;
+      } catch (err) {
+        showToast('雲端同步失敗：' + err.message);
+        return false;
+      }
+    }
+
+    async function cloudPost(payload) {
+      const res = await fetch(state.apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || '操作失敗');
+      return data;
+    }
+
+    function formatCurrency(num) {
+      return 'NT$ ' + Number(num || 0).toLocaleString('zh-TW');
+    }
+
+    function calcBagTotal(bags) {
+      return BAG_DENOMS.reduce((sum, d) => sum + (Number(bags[d.value] || 0) * d.bagAmount), 0);
+    }
+
+    function calcTotalBagCount(bags) {
+      return BAG_DENOMS.reduce((sum, d) => sum + Number(bags[d.value] || 0), 0);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
+
+    function copyTextToClipboard(text) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+      } else {
+        fallbackCopy(text);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+
+    function openConfirmModal(title, desc, onConfirm) {
+      document.getElementById('confirmModalTitle').textContent = title;
+      document.getElementById('confirmModalDesc').textContent = desc;
+      confirmActionCallback = onConfirm;
+      document.getElementById('confirmModal').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('confirmModal').classList.add('hidden');
+      confirmActionCallback = null;
+    }
+
+    function switchMode(mode) {
+      state.mode = mode;
+      const feBtn = document.getElementById('switchFrontendBtn');
+      const beBtn = document.getElementById('switchBackendBtn');
+      const feView = document.getElementById('frontendView');
+      const beView = document.getElementById('backendView');
+
+      if (mode === 'frontend') {
+        feBtn.className = 'px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all flex items-center gap-1.5 bg-white text-amber-600 shadow-xs';
+        beBtn.className = 'px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all flex items-center gap-1.5 text-slate-600 hover:text-slate-900';
+        feView.classList.remove('hidden');
+        beView.classList.add('hidden');
+        renderFrontend();
+      } else {
+        beBtn.className = 'px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all flex items-center gap-1.5 bg-white text-slate-900 shadow-xs';
+        feBtn.className = 'px-3 sm:px-4 py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition-all flex items-center gap-1.5 text-slate-600 hover:text-slate-900';
+        beView.classList.remove('hidden');
+        feView.classList.add('hidden');
+        renderBackend();
+      }
+      lucide.createIcons();
+    }
+
+    // ==================== FRONTEND ====================
+    function renderFrontend() {
+      renderScheduleBanner();
+      const loginSec = document.getElementById('vendorLoginSection');
+      const dashSec = document.getElementById('vendorDashboardSection');
+      const currentVendor = state.vendors.find(v => v.id === state.loggedInVendorId);
+
+      if (!currentVendor) {
+        state.loggedInVendorId = null;
+        loginSec.classList.remove('hidden');
+        dashSec.classList.add('hidden');
+        renderQuickLoginButtons();
+        return;
+      }
+
+      loginSec.classList.add('hidden');
+      dashSec.classList.remove('hidden');
+      document.getElementById('loggedVendorName').textContent = currentVendor.name;
+      document.getElementById('loggedVendorAccountBadge').textContent = `帳號：${currentVendor.account}`;
+
+      const sched = getScheduleWindowInfo();
+      const existingBatchRec = findVendorBatchRecord(currentVendor.id, sched.batchKey);
+      const noticeEl = document.getElementById('batchEditNotice');
+      const noticeTxt = document.getElementById('batchEditNoticeText');
+      const resetBtn = document.getElementById('frontendResetBtn');
+
+      if (existingBatchRec) {
+        document.getElementById('frontendEditingId').value = existingBatchRec.id;
+        document.getElementById('exchangeDateInput').value = existingBatchRec.date;
+        document.getElementById('frontendNoteInput').value = existingBatchRec.note || '';
+        state.frontendBags = { ...existingBatchRec.bags };
+        document.getElementById('frontendFormTitle').textContent = '修改本區間換零登記';
+        noticeTxt.textContent = `您於本區間（${sched.batchLabel}）已完成登記，目前為修改模式，無法重複新增同一區間訂單。`;
+        noticeEl.classList.remove('hidden');
+        resetBtn.textContent = '還原為已登記內容';
+      } else {
+        document.getElementById('frontendEditingId').value = '';
+        const dateInput = document.getElementById('exchangeDateInput');
+        if (!dateInput.value) dateInput.value = getTodayISO();
+        document.getElementById('frontendFormTitle').textContent = '新增本區間換零登記';
+        noticeEl.classList.add('hidden');
+        resetBtn.textContent = '歸零重填';
+      }
+
+      renderBagInputs();
+      renderScheduleBanner();
+      renderVendorOwnRecords(currentVendor.id);
+    }
+
+    function renderQuickLoginButtons() {
+      const wrap = document.getElementById('quickLoginAccountsWrap');
+      wrap.innerHTML = state.vendors.slice(0, 6).map(v => `
+        <button type="button" data-quick-acc="${escapeHtml(v.account)}" data-quick-pwd="${escapeHtml(v.password)}" class="px-2.5 py-1 text-xs bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-800 rounded-lg transition-colors">
+          ${escapeHtml(v.name)}
+        </button>
+      `).join('');
+
+      wrap.querySelectorAll('button[data-quick-acc]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('loginAccountInput').value = btn.dataset.quickAcc;
+          document.getElementById('loginPasswordInput').value = btn.dataset.quickPwd;
+          document.getElementById('loginErrorMsg').classList.add('hidden');
+        });
+      });
+    }
+
+    function renderBagInputs() {
+      const container = document.getElementById('bagInputsContainer');
+      container.innerHTML = BAG_DENOMS.map(d => {
+        const bags = state.frontendBags[d.value] || 0;
+        const subtotal = bags * d.bagAmount;
+        return `
+          <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 bg-slate-50/70">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="inline-flex items-center justify-center w-14 py-1 text-xs font-bold rounded-lg border ${d.color}">
+                $${d.value}
+              </span>
+              <div>
+                <div class="text-xs font-bold text-slate-800">${d.label}</div>
+                <div class="text-[11px] text-slate-500">${d.bagAmount.toLocaleString('zh-TW')} 元 / 袋</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-3 ml-auto">
+              <span id="bagSubtotal_${d.value}" class="text-xs font-semibold text-amber-700 min-w-[82px] text-right">
+                ${formatCurrency(subtotal)}
+              </span>
+              <div class="flex items-center gap-1">
+                <button type="button" data-bag-denom="${d.value}" data-delta="-1" class="bag-step-btn w-7 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center">-1</button>
+                <input
+                  type="number"
+                  min="0"
+                  data-bag-input="${d.value}"
+                  value="${bags}"
+                  class="w-14 h-8 text-center text-sm font-bold bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+                <button type="button" data-bag-denom="${d.value}" data-delta="1" class="bag-step-btn w-7 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-bold text-xs flex items-center justify-center">+1</button>
+                <button type="button" data-bag-denom="${d.value}" data-delta="5" class="bag-step-btn px-2 h-8 rounded-lg bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-800 font-semibold text-xs flex items-center justify-center">+5</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      updateFrontendTotalPreview();
+
+      container.querySelectorAll('.bag-step-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = Number(btn.dataset.bagDenom);
+          const delta = Number(btn.dataset.delta);
+          state.frontendBags[val] = Math.max(0, (state.frontendBags[val] || 0) + delta);
+          renderBagInputs();
+        });
+      });
+
+      container.querySelectorAll('input[data-bag-input]').forEach(inp => {
+        inp.addEventListener('input', () => {
+          const val = Number(inp.dataset.bagInput);
+          const count = Math.max(0, parseInt(inp.value, 10) || 0);
+          state.frontendBags[val] = count;
+          const denom = BAG_DENOMS.find(d => d.value === val);
+          document.getElementById(`bagSubtotal_${val}`).textContent = formatCurrency(count * denom.bagAmount);
+          updateFrontendTotalPreview();
+        });
+      });
+    }
+
+    function updateFrontendTotalPreview() {
+      const total = calcBagTotal(state.frontendBags);
+      const totalBags = calcTotalBagCount(state.frontendBags);
+      document.getElementById('frontendTotalAmountText').textContent = formatCurrency(total);
+      document.getElementById('frontendTotalBagsText').textContent = `共 ${totalBags} 袋`;
+    }
+
+    function resetFrontendForm() {
+      const sched = getScheduleWindowInfo();
+      const existingBatchRec = state.loggedInVendorId ? findVendorBatchRecord(state.loggedInVendorId, sched.batchKey) : null;
+      if (existingBatchRec) {
+        document.getElementById('frontendEditingId').value = existingBatchRec.id;
+        document.getElementById('exchangeDateInput').value = existingBatchRec.date;
+        document.getElementById('frontendNoteInput').value = existingBatchRec.note || '';
+        state.frontendBags = { ...existingBatchRec.bags };
+        document.getElementById('frontendFormTitle').textContent = '修改本區間換零登記';
+      } else {
+        document.getElementById('frontendEditingId').value = '';
+        document.getElementById('exchangeDateInput').value = getTodayISO();
+        document.getElementById('frontendNoteInput').value = '';
+        document.getElementById('frontendFormTitle').textContent = '新增本區間換零登記';
+        state.frontendBags = { 1: 0, 5: 0, 10: 0, 50: 0 };
+      }
+      renderBagInputs();
+      renderScheduleBanner();
+    }
+
+    function formatBagBadges(bags) {
+      return BAG_DENOMS
+        .filter(d => Number(bags[d.value] || 0) > 0)
+        .map(d => {
+          const count = Number(bags[d.value]);
+          const amt = count * d.bagAmount;
+          return `<span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium border ${d.color}">$${d.value} × ${count}袋 (${formatCurrency(amt)})</span>`;
+        })
+        .join(' ');
+    }
+
+    function renderVendorOwnRecords(vendorId) {
+      const list = document.getElementById('vendorOwnRecordsList');
+      const own = state.records.filter(r => r.vendorId === vendorId);
+
+      if (own.length === 0) {
+        list.innerHTML = `
+          <div class="text-center py-8 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+            <p class="text-xs text-slate-500">尚未有任何換零登記紀錄</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.innerHTML = own.map(r => {
+        const statusBadge = r.status === 'completed'
+          ? `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">已結清</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">待處理</span>`;
+
+        return `
+          <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <div class="text-xs font-semibold text-slate-700">日期：${escapeHtml(r.date)}</div>
+              <div class="flex items-center gap-2">
+                ${statusBadge}
+                <span class="text-sm font-bold text-amber-700">${formatCurrency(r.total)}</span>
+              </div>
+            </div>
+            <div class="flex flex-wrap gap-1">${formatBagBadges(r.bags)}</div>
+            ${r.note ? `<div class="text-xs text-slate-500">備註：${escapeHtml(r.note)}</div>` : ''}
+            <div class="flex justify-end gap-2 pt-1">
+              <button type="button" data-fe-edit="${r.id}" class="text-xs text-slate-600 hover:text-amber-600 font-medium">編輯</button>
+              <button type="button" data-fe-del="${r.id}" class="text-xs text-rose-600 hover:text-rose-700 font-medium">刪除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('[data-fe-edit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rec = state.records.find(r => r.id === btn.dataset.feEdit);
+          if (!rec) return;
+          document.getElementById('frontendEditingId').value = rec.id;
+          document.getElementById('exchangeDateInput').value = rec.date;
+          document.getElementById('frontendNoteInput').value = rec.note || '';
+          state.frontendBags = { ...rec.bags };
+          document.getElementById('frontendFormTitle').textContent = '編輯換零申請';
+          document.getElementById('frontendSubmitText').textContent = '儲存變更';
+          renderBagInputs();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      list.querySelectorAll('[data-fe-del]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rec = state.records.find(r => r.id === btn.dataset.feDel);
+          if (!rec) return;
+          openConfirmModal(
+            '確定要刪除此筆換零登記？',
+            `日期 ${rec.date}，金額 ${formatCurrency(rec.total)}`,
+            async () => {
+              if (state.apiUrl) {
+                try {
+                  await cloudPost({ action: 'deleteRecord', id: rec.id });
+                  await cloudGetAll(true);
+                } catch (err) {
+                  showToast('刪除失敗：' + err.message);
+                  return;
+                }
+              } else {
+                state.records = state.records.filter(r => r.id !== rec.id);
+                saveLocalState();
+              }
+              renderFrontend();
+              showToast('已刪除換零登記，可重新填寫本區間登記');
+            }
+          );
+        });
+      });
+    }
+
+    // ==================== BACKEND ====================
+    function renderBackend() {
+      renderVendorAccountsList();
+      renderBackendSummaryAndTable();
+      lucide.createIcons();
+    }
+
+    function renderVendorAccountsList() {
+      const container = document.getElementById('vendorAccountsList');
+      document.getElementById('vendorAccountCountBadge').textContent = `${state.vendors.length} 家`;
+
+      if (state.vendors.length === 0) {
+        container.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">尚無攤商帳號</p>`;
+        return;
+      }
+
+      container.innerHTML = state.vendors.map(v => `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="min-w-0">
+            <div class="text-xs font-bold text-slate-800 truncate">${escapeHtml(v.name)}</div>
+            <div class="text-[11px] text-slate-500">帳號：${escapeHtml(v.account)} ｜ 密碼：${escapeHtml(v.password)}</div>
+          </div>
+          <button type="button" data-del-vendor="${v.id}" title="刪除攤商帳號" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors shrink-0">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+        </div>
+      `).join('');
+
+      container.querySelectorAll('[data-del-vendor]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const v = state.vendors.find(item => item.id === btn.dataset.delVendor);
+          if (!v) return;
+          openConfirmModal(
+            `確定要刪除攤商「${v.name}」？`,
+            '刪除帳號後，該攤商將無法再登入前台。',
+            async () => {
+              if (state.apiUrl) {
+                try {
+                  await cloudPost({ action: 'deleteVendor', id: v.id });
+                  await cloudGetAll(true);
+                } catch (err) {
+                  showToast('刪除失敗：' + err.message);
+                  return;
+                }
+              } else {
+                state.vendors = state.vendors.filter(item => item.id !== v.id);
+                saveLocalState();
+              }
+              if (state.loggedInVendorId === v.id) state.loggedInVendorId = null;
+              renderBackend();
+              showToast(`已刪除攤商帳號「${v.name}」`);
+            }
+          );
+        });
+      });
+    }
+
+    function renderBackendSummaryAndTable() {
+      const dateFilter = state.backendDateFilter;
+      const filteredRecords = dateFilter
+        ? state.records.filter(r => r.date === dateFilter)
+        : state.records;
+
+      let totalAmount = 0;
+      let completedAmount = 0;
+      const bagTotals = { 1: 0, 5: 0, 10: 0, 50: 0 };
+      const registeredVendorIds = new Set();
+
+      filteredRecords.forEach(r => {
+        totalAmount += r.total;
+        if (r.status === 'completed') completedAmount += r.total;
+        registeredVendorIds.add(r.vendorId);
+        BAG_DENOMS.forEach(d => {
+          bagTotals[d.value] += Number(r.bags[d.value] || 0);
+        });
+      });
+
+      const totalVendors = state.vendors.length;
+      const registeredCount = state.vendors.filter(v => registeredVendorIds.has(v.id)).length;
+      const unregisteredCount = Math.max(0, totalVendors - registeredCount);
+
+      document.getElementById('statTotalAmount').textContent = formatCurrency(totalAmount);
+      document.getElementById('statCompletedAmount').textContent = `已結清：${formatCurrency(completedAmount)}`;
+      document.getElementById('statVendorProgress').textContent = `${registeredCount} / ${totalVendors} 攤`;
+      document.getElementById('statUnregisteredCount').textContent = `尚未登記：${unregisteredCount} 攤`;
+      document.getElementById('statRecordCount').textContent = `共 ${filteredRecords.length} 筆登記`;
+
+      document.getElementById('bagSummaryGrid').innerHTML = BAG_DENOMS.map(d => {
+        const bags = bagTotals[d.value];
+        const amt = bags * d.bagAmount;
+        return `
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-center">
+            <div class="text-[11px] font-semibold text-slate-500">$${d.value} (${d.bagAmount}元/袋)</div>
+            <div class="text-sm font-bold text-slate-900 mt-0.5">${bags} 袋</div>
+            <div class="text-[11px] font-medium text-amber-700">${formatCurrency(amt)}</div>
+          </div>
+        `;
+      }).join('');
+
+      const query = document.getElementById('backendSearchInput').value.trim().toLowerCase();
+      const statusFilter = document.getElementById('backendStatusFilter').value;
+
+      const displayItems = [];
+      state.vendors.forEach(v => {
+        const vRecords = filteredRecords.filter(r => r.vendorId === v.id);
+        if (vRecords.length === 0) {
+          displayItems.push({ type: 'unregistered', vendor: v, record: null });
+        } else {
+          vRecords.forEach(rec => displayItems.push({ type: 'registered', vendor: v, record: rec }));
+        }
+      });
+
+      const finalItems = displayItems.filter(item => {
+        const matchQuery = !query ||
+          item.vendor.name.toLowerCase().includes(query) ||
+          item.vendor.account.toLowerCase().includes(query) ||
+          (item.record && item.record.note && item.record.note.toLowerCase().includes(query));
+
+        if (!matchQuery) return false;
+        if (statusFilter === 'all') return true;
+        if (statusFilter === 'unregistered') return item.type === 'unregistered';
+        if (statusFilter === 'registered') return item.type === 'registered';
+        if (statusFilter === 'pending') return item.type === 'registered' && item.record.status === 'pending';
+        if (statusFilter === 'completed') return item.type === 'registered' && item.record.status === 'completed';
+        return true;
+      });
+
+      const tbody = document.getElementById('backendTableBody');
+      const mobileList = document.getElementById('backendMobileList');
+
+      if (finalItems.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-sm text-slate-400">沒有符合篩選條件的攤商資料</td></tr>`;
+        mobileList.innerHTML = `<div class="p-8 text-center text-sm text-slate-400">沒有符合篩選條件的攤商資料</div>`;
+        return;
+      }
+
+      tbody.innerHTML = finalItems.map(item => {
+        if (item.type === 'unregistered') {
+          return `
+            <tr class="bg-slate-50/40">
+              <td class="py-3.5 px-4">
+                <div class="font-semibold text-slate-700">${escapeHtml(item.vendor.name)}</div>
+                <div class="text-xs text-slate-400">帳號：${escapeHtml(item.vendor.account)}</div>
+              </td>
+              <td class="py-3.5 px-4 text-xs text-slate-400">${dateFilter || '—'}</td>
+              <td class="py-3.5 px-4 text-xs text-slate-400">尚未填寫換零袋數</td>
+              <td class="py-3.5 px-4 text-right text-slate-400 font-medium">NT$ 0</td>
+              <td class="py-3.5 px-4 text-center">
+                <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-500 border border-slate-200">
+                  尚未登記
+                </span>
+              </td>
+              <td class="py-3.5 px-4 text-right text-xs text-slate-400 no-print">—</td>
+            </tr>
+          `;
+        }
+
+        const r = item.record;
+        const statusBtn = r.status === 'completed'
+          ? `<button type="button" data-be-toggle="${r.id}" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors">已結清</button>`
+          : `<button type="button" data-be-toggle="${r.id}" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors">待處理</button>`;
+
+        return `
+          <tr class="hover:bg-slate-50/80 transition-colors">
+            <td class="py-3.5 px-4 align-top">
+              <div class="font-semibold text-slate-900">${escapeHtml(item.vendor.name)}</div>
+              <div class="text-xs text-slate-400">帳號：${escapeHtml(item.vendor.account)}</div>
+              ${r.note ? `<div class="text-xs text-slate-500 mt-1">備註：${escapeHtml(r.note)}</div>` : ''}
+            </td>
+            <td class="py-3.5 px-4 align-top text-xs font-medium text-slate-700 whitespace-nowrap">${escapeHtml(r.date)}</td>
+            <td class="py-3.5 px-4 align-top">
+              <div class="flex flex-wrap gap-1">${formatBagBadges(r.bags)}</div>
+            </td>
+            <td class="py-3.5 px-4 align-top text-right font-bold text-slate-900 whitespace-nowrap">
+              ${formatCurrency(r.total)}
+            </td>
+            <td class="py-3.5 px-4 align-top text-center">
+              ${statusBtn}
+            </td>
+            <td class="py-3.5 px-4 align-top text-right whitespace-nowrap no-print">
+              <button type="button" data-be-del="${r.id}" title="刪除紀錄" class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      mobileList.innerHTML = finalItems.map(item => {
+        if (item.type === 'unregistered') {
+          return `
+            <div class="p-4 bg-slate-50/50 flex items-center justify-between gap-2">
+              <div>
+                <div class="font-semibold text-slate-700 text-sm">${escapeHtml(item.vendor.name)}</div>
+                <div class="text-xs text-slate-400">帳號：${escapeHtml(item.vendor.account)}</div>
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-500 border border-slate-200">尚未登記</span>
+            </div>
+          `;
+        }
+
+        const r = item.record;
+        const statusBtn = r.status === 'completed'
+          ? `<button type="button" data-be-toggle="${r.id}" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">已結清</button>`
+          : `<button type="button" data-be-toggle="${r.id}" class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">待處理</button>`;
+
+        return `
+          <div class="p-4 space-y-2">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="font-bold text-slate-900 text-sm">${escapeHtml(item.vendor.name)}</div>
+                <div class="text-xs text-slate-400">日期：${escapeHtml(r.date)}</div>
+              </div>
+              <div class="font-bold text-amber-600 text-base">${formatCurrency(r.total)}</div>
+            </div>
+            <div class="flex flex-wrap gap-1">${formatBagBadges(r.bags)}</div>
+            ${r.note ? `<div class="text-xs text-slate-500">備註：${escapeHtml(r.note)}</div>` : ''}
+            <div class="flex items-center justify-between pt-1">
+              ${statusBtn}
+              <button type="button" data-be-del="${r.id}" class="px-2.5 py-1 text-xs font-medium text-rose-600 bg-rose-50 rounded-lg no-print">刪除</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+
+      document.querySelectorAll('[data-be-toggle]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const rec = state.records.find(r => r.id === btn.dataset.beToggle);
+          if (!rec) return;
+          if (state.apiUrl) {
+            try {
+              const res = await cloudPost({ action: 'toggleStatus', id: rec.id });
+              rec.status = res.status;
+            } catch (err) {
+              showToast('更新狀態失敗：' + err.message);
+              return;
+            }
+          } else {
+            rec.status = rec.status === 'completed' ? 'pending' : 'completed';
+            saveLocalState();
+          }
+          renderBackendSummaryAndTable();
+          showToast(rec.status === 'completed' ? '已標記為已結清' : '已標記為待處理');
+        });
+      });
+
+      document.querySelectorAll('[data-be-del]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rec = state.records.find(r => r.id === btn.dataset.beDel);
+          if (!rec) return;
+          openConfirmModal(
+            '確定要刪除此筆登記紀錄？',
+            `日期 ${rec.date}，金額 ${formatCurrency(rec.total)}`,
+            async () => {
+              if (state.apiUrl) {
+                try {
+                  await cloudPost({ action: 'deleteRecord', id: rec.id });
+                  await cloudGetAll(true);
+                } catch (err) {
+                  showToast('刪除失敗：' + err.message);
+                  return;
+                }
+              } else {
+                state.records = state.records.filter(r => r.id !== rec.id);
+                saveLocalState();
+              }
+              renderBackendSummaryAndTable();
+              showToast('已刪除紀錄');
+            }
+          );
+        });
+      });
+    }
+
+    function openCloudModal() {
+      document.getElementById('cloudApiUrlInput').value = state.apiUrl || '';
+      const shareBox = document.getElementById('shareUrlBox');
+      if (state.apiUrl && window.location.protocol.startsWith('http')) {
+        const base = window.location.href.split('?')[0];
+        document.getElementById('shareUrlInput').value = `${base}?api=${encodeURIComponent(state.apiUrl)}`;
+        shareBox.classList.remove('hidden');
+      } else {
+        shareBox.classList.add('hidden');
+      }
+      document.getElementById('cloudModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function exportCSV() {
+      if (state.records.length === 0) {
+        showToast('目前沒有可匯出的登記紀錄');
+        return;
+      }
+      const headers = ['兌換日期', '攤商帳號', '攤商名稱', '1元(袋)', '5元(袋)', '10元(袋)', '50元(袋)', '總金額(NT$)', '狀態', '備註'];
+      const rows = state.records.map(r => {
+        const v = state.vendors.find(item => item.id === r.vendorId) || { account: '', name: '已刪除攤商' };
+        return [
+          r.date,
+          v.account,
+          v.name,
+          r.bags[1] || 0,
+          r.bags[5] || 0,
+          r.bags[10] || 0,
+          r.bags[50] || 0,
+          r.total,
+          r.status === 'completed' ? '已結清' : '待處理',
+          r.note || ''
+        ];
+      });
+
+      const csvContent = '\uFEFF' + [headers, ...rows]
+        .map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${state.eventTitle}_${getTodayISO()}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('已匯出 CSV 檔案');
+    }
+
+    async function init() {
+      loadLocalState();
+      updateCloudBadge();
+
+      document.getElementById('eventTitleDisplay').textContent = state.eventTitle;
+      document.getElementById('todayDateDisplay').textContent = new Date().toLocaleDateString('zh-TW', {
+        year: 'numeric', month: 'long', day: 'numeric', weekday: 'short'
+      });
+
+      if (state.apiUrl) {
+        await cloudGetAll(true);
+      }
+
+      document.getElementById('adminOverrideScheduleCheckbox').addEventListener('change', (e) => {
+        state.adminOverrideSchedule = e.target.checked;
+        renderScheduleBanner();
+        showToast(state.adminOverrideSchedule ? '已開啟非時段補登 / 測試模式' : '已恢復每週兩次開放時段限制');
+      });
+      document.getElementById('switchFrontendBtn').addEventListener('click', () => switchMode('frontend'));
+      document.getElementById('switchBackendBtn').addEventListener('click', () => switchMode('backend'));
+      document.getElementById('headerCloudBadgeBtn').addEventListener('click', openCloudModal);
+      document.getElementById('openCloudModalBtn').addEventListener('click', openCloudModal);
+      document.getElementById('closeCloudModalBtn').addEventListener('click', () => {
+        document.getElementById('cloudModal').classList.add('hidden');
+      });
+
+      document.getElementById('copyGasCodeBtn').addEventListener('click', () => {
+        copyTextToClipboard(GAS_CODE_TEMPLATE);
+        showToast('已複製 Code.gs 程式碼');
+      });
+
+      document.getElementById('copyShareUrlBtn').addEventListener('click', () => {
+        copyTextToClipboard(document.getElementById('shareUrlInput').value);
+        showToast('已複製攤商專用連線網址');
+      });
+
+      document.getElementById('testSaveCloudBtn').addEventListener('click', async () => {
+        const url = document.getElementById('cloudApiUrlInput').value.trim();
+        if (!url || !url.startsWith('https://')) {
+          showToast('請輸入正確的 https:// Apps Script 網址');
+          return;
+        }
+        const btn = document.getElementById('testSaveCloudBtn');
+        btn.disabled = true;
+        btn.textContent = '連線測試中...';
+        state.apiUrl = url;
+        const ok = await cloudGetAll(false);
+        btn.disabled = false;
+        btn.textContent = '儲存並測試連線';
+
+        if (ok) {
+          try { localStorage.setItem(API_URL_KEY, url); } catch (e) {}
+          updateCloudBadge();
+          document.getElementById('cloudModal').classList.add('hidden');
+          if (state.mode === 'frontend') renderFrontend(); else renderBackend();
+        } else {
+          state.apiUrl = '';
+          updateCloudBadge();
+        }
+      });
+
+      document.getElementById('disconnectCloudBtn').addEventListener('click', () => {
+        state.apiUrl = '';
+        try { localStorage.setItem(API_URL_KEY, '__DISCONNECTED__'); } catch (e) {}
+        loadLocalState();
+        updateCloudBadge();
+        document.getElementById('cloudModal').classList.add('hidden');
+        if (state.mode === 'frontend') renderFrontend(); else renderBackend();
+        showToast('已切回單機模式');
+      });
+
+      // Sync buttons
+      document.getElementById('frontendSyncBtn').addEventListener('click', async () => {
+        if (!state.apiUrl) {
+          showToast('目前為單機模式，請先於後台設定 Google 試算表網址');
+          return;
+        }
+        await cloudGetAll(false);
+        renderFrontend();
+      });
+
+      document.getElementById('backendSyncBtn').addEventListener('click', async () => {
+        if (!state.apiUrl) {
+          showToast('目前為單機模式，請先點擊「Google 試算表連線設定」');
+          return;
+        }
+        await cloudGetAll(false);
+        renderBackend();
+      });
+
+      // Vendor Login
+      document.getElementById('vendorLoginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const acc = document.getElementById('loginAccountInput').value.trim();
+        const pwd = document.getElementById('loginPasswordInput').value;
+        const errEl = document.getElementById('loginErrorMsg');
+        const btn = document.getElementById('loginSubmitBtn');
+
+        if (state.apiUrl) {
+          btn.disabled = true;
+          try {
+            const res = await cloudPost({ action: 'login', account: acc, password: pwd });
+            await cloudGetAll(true);
+            state.loggedInVendorId = res.vendor.id;
+            saveLocalState();
+            errEl.classList.add('hidden');
+            resetFrontendForm();
+            renderFrontend();
+            showToast(`歡迎回來，${res.vendor.name}`);
+          } catch (err) {
+            errEl.textContent = err.message || '帳號或密碼錯誤';
+            errEl.classList.remove('hidden');
+          } finally {
+            btn.disabled = false;
+          }
+          return;
+        }
+
+        const found = state.vendors.find(v => v.account.toLowerCase() === acc.toLowerCase() && v.password === pwd);
+        if (!found) {
+          errEl.textContent = '帳號或密碼錯誤，請確認後再試。';
+          errEl.classList.remove('hidden');
+          return;
+        }
+        errEl.classList.add('hidden');
+        state.loggedInVendorId = found.id;
+        saveLocalState();
+        resetFrontendForm();
+        renderFrontend();
+        showToast(`歡迎回來，${found.name}`);
+      });
+
+      document.getElementById('vendorLogoutBtn').addEventListener('click', () => {
+        state.loggedInVendorId = null;
+        saveLocalState();
+        document.getElementById('loginAccountInput').value = '';
+        document.getElementById('loginPasswordInput').value = '';
+        renderFrontend();
+        showToast('已登出攤商帳號');
+      });
+
+      // Frontend Register Form
+      document.getElementById('frontendRegisterForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        if (!state.loggedInVendorId) return;
+        const sched = getScheduleWindowInfo();
+        if (!sched.canSubmit) {
+          showToast('目前非開放登記時段，請於週二或週五 21:00 後開放時再登記');
+          return;
+        }
+
+        const date = document.getElementById('exchangeDateInput').value;
+        const note = document.getElementById('frontendNoteInput').value.trim();
+        const total = calcBagTotal(state.frontendBags);
+
+        if (!date) { showToast('請選擇兌換日期'); return; }
+        if (total <= 0) { showToast('請至少輸入 1 袋硬幣'); return; }
+
+        let editingId = document.getElementById('frontendEditingId').value;
+        const existingInBatch = findVendorBatchRecord(state.loggedInVendorId, sched.batchKey);
+        if (!editingId && existingInBatch) {
+          showToast('同一區間僅能登記一次，已為您切換為修改原有登記');
+          editingId = existingInBatch.id;
+        }
+
+        const btn = document.getElementById('frontendSubmitBtn');
+
+        if (state.apiUrl) {
+          btn.disabled = true;
+          try {
+            await cloudPost({
+              action: 'saveRecord',
+              id: editingId || undefined,
+              vendorId: state.loggedInVendorId,
+              date,
+              bags: { ...state.frontendBags },
+              note,
+              batchKey: sched.batchKey
+            });
+            await cloudGetAll(true);
+            showToast(editingId ? '已同步修改至 Google 試算表' : `已送出並寫入 Google 試算表 (${formatCurrency(total)})`);
+          } catch (err) {
+            showToast('儲存失敗：' + err.message);
+            btn.disabled = false;
+            return;
+          }
+          btn.disabled = false;
+        } else {
+          if (editingId) {
+            const idx = state.records.findIndex(r => r.id === editingId);
+            if (idx !== -1) {
+              state.records[idx] = {
+                ...state.records[idx],
+                date,
+                bags: { ...state.frontendBags },
+                total,
+                note,
+                batchKey: state.records[idx].batchKey || sched.batchKey,
+                updatedAt: new Date().toISOString()
+              };
+              showToast('已修改本區間換零登記');
+            }
+          } else {
+            state.records.unshift({
+              id: 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+              vendorId: state.loggedInVendorId,
+              date,
+              bags: { ...state.frontendBags },
+              total,
+              status: 'pending',
+              note,
+              batchKey: sched.batchKey,
+              updatedAt: new Date().toISOString()
+            });
+            showToast(`已登記換零 ${formatCurrency(total)}`);
+          }
+          saveLocalState();
+        }
+
+        renderFrontend();
+      });
+
+      document.getElementById('frontendResetBtn').addEventListener('click', resetFrontendForm);
+
+      // Backend: Add Vendor
+      document.getElementById('addVendorForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const name = document.getElementById('newVendorName').value.trim();
+        const account = document.getElementById('newVendorAccount').value.trim();
+        const password = document.getElementById('newVendorPassword').value;
+        if (!name || !account || !password) return;
+
+        const btn = document.getElementById('addVendorSubmitBtn');
+        if (state.apiUrl) {
+          btn.disabled = true;
+          try {
+            await cloudPost({ action: 'addVendor', name, account, password });
+            await cloudGetAll(true);
+          } catch (err) {
+            showToast('新增失敗：' + err.message);
+            btn.disabled = false;
+            return;
+          }
+          btn.disabled = false;
+        } else {
+          if (state.vendors.some(v => v.account.toLowerCase() === account.toLowerCase())) {
+            showToast(`帳號「${account}」已存在，請使用其他帳號`);
+            return;
+          }
+          state.vendors.push({
+            id: 'v_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+            name,
+            account,
+            password
+          });
+          saveLocalState();
+        }
+
+        document.getElementById('newVendorName').value = '';
+        document.getElementById('newVendorAccount').value = '';
+        document.getElementById('newVendorPassword').value = '';
+        renderBackend();
+        showToast(`已新增攤商「${name}」`);
+      });
+
+      // Backend Filters & Actions
+      document.getElementById('backendDateFilter').addEventListener('change', (e) => {
+        state.backendDateFilter = e.target.value;
+        renderBackendSummaryAndTable();
+      });
+      document.getElementById('backendAllDatesBtn').addEventListener('click', () => {
+        state.backendDateFilter = '';
+        document.getElementById('backendDateFilter').value = '';
+        renderBackendSummaryAndTable();
+      });
+      document.getElementById('backendSearchInput').addEventListener('input', renderBackendSummaryAndTable);
+      document.getElementById('backendStatusFilter').addEventListener('change', renderBackendSummaryAndTable);
+
+      document.getElementById('exportCsvBtn').addEventListener('click', exportCSV);
+      document.getElementById('printBtn').addEventListener('click', () => window.print());
+      document.getElementById('clearAllRecordsBtn').addEventListener('click', () => {
+        if (state.records.length === 0) {
+          showToast('目前沒有登記紀錄可清空');
+          return;
+        }
+        openConfirmModal(
+          '確定要清空所有登記紀錄？',
+          '將會清除所有攤商的換零申請紀錄（攤商帳號密碼會保留）。',
+          async () => {
+            if (state.apiUrl) {
+              try {
+                await cloudPost({ action: 'clearRecords' });
+                await cloudGetAll(true);
+              } catch (err) {
+                showToast('清空失敗：' + err.message);
+                return;
+              }
+            } else {
+              state.records = [];
+              saveLocalState();
+            }
+            renderBackendSummaryAndTable();
+            showToast('已清空所有登記紀錄');
+          }
+        );
+      });
+
+      // Title Modal
+      document.getElementById('editTitleBtn').addEventListener('click', () => {
+        document.getElementById('modalTitleInput').value = state.eventTitle;
+        document.getElementById('titleModal').classList.remove('hidden');
+      });
+      document.getElementById('cancelTitleModalBtn').addEventListener('click', () => {
+        document.getElementById('titleModal').classList.add('hidden');
+      });
+      document.getElementById('saveTitleModalBtn').addEventListener('click', () => {
+        const val = document.getElementById('modalTitleInput').value.trim();
+        if (val) {
+          state.eventTitle = val;
+          saveLocalState();
+          document.getElementById('eventTitleDisplay').textContent = val;
+          showToast('已更新活動名稱');
+        }
+        document.getElementById('titleModal').classList.add('hidden');
+      });
+
+      // Confirm Modal
+      document.getElementById('cancelConfirmBtn').addEventListener('click', closeConfirmModal);
+      document.getElementById('proceedConfirmBtn').addEventListener('click', () => {
+        if (confirmActionCallback) confirmActionCallback();
+        closeConfirmModal();
+      });
+
+      switchMode('frontend');
+    }
+
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>
