@@ -23,11 +23,25 @@
     input[type="number"] {
       -moz-appearance: textfield;
     }
+    @page {
+      size: A4 landscape;
+      margin: 10mm 12mm;
+    }
     @media print {
       .no-print { display: none !important; }
-      body { background-color: #ffffff; }
+      body { background-color: #ffffff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .print-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+      body.printing-sign-sheet > *:not(#printSignSheetArea) { display: none !important; }
+      body.printing-sign-sheet #printSignSheetArea { display: block !important; }
     }
+    .sign-sheet-table { width: 100%; border-collapse: collapse; font-size: 12px; color: #0f172a; }
+    .sign-sheet-table th, .sign-sheet-table td { border: 1px solid #1e293b; padding: 5px 8px; }
+    .sign-sheet-table th { background-color: #001a5c; color: #ffffff; font-weight: 700; text-align: center; font-size: 12.5px; }
+    .sign-sheet-table thead { display: table-header-group; }
+    .sign-sheet-table tr { page-break-inside: avoid; break-inside: avoid; }
+    .sign-sheet-col-cream { background-color: #fff2cc; }
+    .sign-sheet-col-total { background-color: #eef2f7; }
+    .sign-sheet-dollar { display: flex; justify-content: space-between; align-items: center; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -202,7 +216,7 @@
             <div class="rounded-2xl bg-amber-50 border border-amber-200 p-4 flex items-center justify-between">
               <div>
                 <div class="text-xs font-semibold text-amber-800">兌換總金額</div>
-                <div id="frontendTotalBagsText" class="text-xs text-amber-700 mt-0.5">共 0 袋</div>
+                <div id="frontendTotalBagsText" class="text-xs text-amber-700 mt-0.5">共 0 份</div>
               </div>
               <div id="frontendTotalAmountText" class="text-2xl font-bold text-amber-700">NT$ 0</div>
             </div>
@@ -294,6 +308,10 @@
           <i data-lucide="download" class="w-4 h-4"></i>
           <span>匯出 CSV</span>
         </button>
+        <button id="printSignSheetBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 rounded-lg transition-colors">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+          <span>列印 A4 簽收表</span>
+        </button>
         <button id="printBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-white hover:bg-slate-50 border border-slate-200 rounded-lg transition-colors">
           <i data-lucide="printer" class="w-4 h-4"></i>
           <span>列印</span>
@@ -337,6 +355,39 @@
         <div id="bagSummaryGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
           <!-- Populated dynamically -->
         </div>
+      </div>
+    </section>
+
+    <!-- Management Center 31,500 Reserve Auto Round-Up Card -->
+    <section id="reserveBalanceCard" class="bg-white rounded-2xl border border-indigo-200 p-4 shadow-sm print-card">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2">
+          <i data-lucide="wallet" class="w-4 h-4 text-indigo-600"></i>
+          <h3 class="text-sm font-bold text-slate-900">管理中心週轉金（NT$ 31,500）自動補整袋／整捆試算</h3>
+        </div>
+        <span id="reserveStatusBadge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">金額充足</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+        <div class="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5">
+          <div class="text-slate-500">本次補整總需金額</div>
+          <div id="reserveTopUpTotal" class="text-lg font-bold text-amber-700 mt-0.5">NT$ 0</div>
+        </div>
+        <div class="rounded-xl bg-indigo-50/70 border border-indigo-100 px-3.5 py-2.5">
+          <div class="text-indigo-700">補齊後管理中心剩餘現金</div>
+          <div id="reserveRemainingAmount" class="text-lg font-bold text-indigo-800 mt-0.5">NT$ 31,500</div>
+        </div>
+        <div class="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5">
+          <div class="text-slate-500">補整後銀行備料總額</div>
+          <div id="reserveRoundedGrandTotal" class="text-lg font-bold text-slate-900 mt-0.5">NT$ 0</div>
+        </div>
+      </div>
+      <div id="reserveDetailText" class="text-xs text-slate-600 mt-2.5 leading-relaxed"></div>
+      <div class="mt-3 pt-3 border-t border-indigo-100 no-print">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="text-xs font-semibold text-slate-700">管理中心各面額補金額（預設自動補滿整數，可手動微調以套用至 A4 簽收表）</span>
+          <button id="resetReserveOverridesBtn" type="button" class="text-xs text-indigo-600 hover:text-indigo-800 font-semibold underline">重設為自動補整</button>
+        </div>
+        <div id="reserveOverrideInputs" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></div>
       </div>
     </section>
 
@@ -547,6 +598,9 @@
     </div>
   </div>
 
+  <!-- A4 Landscape Sign-Off Sheet Print Container -->
+  <div id="printSignSheetArea" class="hidden"></div>
+
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 px-4 py-3 rounded-xl bg-slate-900 text-white text-sm shadow-lg transition-all no-print">
     <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0"></i>
@@ -555,20 +609,20 @@
 
   <script>
     const BAG_DENOMS = [
-      { value: 500, label: '500元鈔票', bagAmount: 1000, unit: '份', backendSize: 10000, backendUnit: '捆', subLabel: '1,000 元倍數（每份 1,000 元）', color: 'bg-purple-100 text-purple-800 border-purple-200' },
-      { value: 100, label: '100元鈔票', bagAmount: 1000, unit: '份', backendSize: 10000, backendUnit: '捆', subLabel: '1,000 元倍數（每份 1,000 元）', color: 'bg-rose-100 text-rose-800 border-rose-200' },
-      { value: 50,  label: '50元硬幣',  bagAmount: 1000, unit: '份', backendSize: 2000,  backendUnit: '袋', subLabel: '1,000 元倍數（每份 1,000 元）', color: 'bg-amber-100 text-amber-800 border-amber-200' },
+      { value: 500, label: '500元鈔票', bagAmount: 500,  unit: '份', backendSize: 5000,  backendUnit: '捆', subLabel: '1 張為 1 份（每份 500 元）', color: 'bg-purple-100 text-purple-800 border-purple-200' },
+      { value: 100, label: '100元鈔票', bagAmount: 1000, unit: '份', backendSize: 10000, backendUnit: '捆', subLabel: '10 張為 1 份（每份 1,000 元）', color: 'bg-rose-100 text-rose-800 border-rose-200' },
+      { value: 50,  label: '50元硬幣',  bagAmount: 1000, unit: '份', backendSize: 10000, backendUnit: '袋', subLabel: '1,000 元倍數（每份 1,000 元）', color: 'bg-amber-100 text-amber-800 border-amber-200' },
       { value: 10,  label: '10元硬幣',  bagAmount: 2000, unit: '份', backendSize: 2000,  backendUnit: '袋', subLabel: '2,000 元倍數（每份 2,000 元）', color: 'bg-blue-50 text-blue-800 border-blue-200' },
       { value: 5,   label: '5元硬幣',   bagAmount: 2000, unit: '份', backendSize: 2000,  backendUnit: '袋', subLabel: '2,000 元倍數（每份 2,000 元）', color: 'bg-slate-100 text-slate-700 border-slate-200' },
-      { value: 1,   label: '1元硬幣',   bagAmount: 500,  unit: '份', backendSize: 1000,  backendUnit: '袋', subLabel: '500 元倍數（每份 500 元）',     color: 'bg-orange-100 text-orange-800 border-orange-200' }
+      { value: 1,   label: '1元硬幣',   bagAmount: 500,  unit: '份', backendSize: 500,   backendUnit: '袋', subLabel: '500 元倍數（每份 500 元）',     color: 'bg-orange-100 text-orange-800 border-orange-200' }
     ];
 
     const STORAGE_KEY = 'vendor_change_portal_v2';
-    const API_URL_KEY = 'vendor_change_gas_url_v2';
-    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzkvdhG00lV_Bi7r1oA6ST1-kEP_ewMgnSS8_ludsZy9DS8RtJqLI68ALsriPDnSj_E/exec';
-    const ADMIN_ACCOUNT = 'admin';
-    const ADMIN_PASSWORD = '2468';
-    const ADMIN_SESSION_KEY = 'vendor_change_admin_auth_v1';
+    const API_URL_KEY = 'vendor_change_gas_url_v3';
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbxwg86aUqh1_3-kk0nLLCSIKni9ZcE5Mp3YCF_z6bCMLeshHH5006XaVrpM6BoEp9MjnA/exec';
+    const ADMIN_ACCOUNT = 'AT019';
+    const ADMIN_PASSWORD = '86649006';
+    const ADMIN_SESSION_KEY = 'vendor_change_admin_auth_v2';
 
     const DEFAULT_VENDORS = [
       { id: 'v_a01', account: 'A01', password: '1234', name: 'A01 阿明臭豆腐' },
@@ -716,7 +770,7 @@ function doPost(e) {
     if (action === 'saveRecord') {
       const bags = payload.bags || {};
       const bag1 = Number(bags[1] || 0), bag5 = Number(bags[5] || 0), bag10 = Number(bags[10] || 0), bag50 = Number(bags[50] || 0), bag100 = Number(bags[100] || 0), bag500 = Number(bags[500] || 0);
-      const total = bag1 * 500 + bag5 * 2000 + bag10 * 2000 + bag50 * 1000 + bag100 * 1000 + bag500 * 1000;
+      const total = bag1 * 500 + bag5 * 2000 + bag10 * 2000 + bag50 * 1000 + bag100 * 1000 + bag500 * 500;
       const dateStr = String(payload.date || ''), note = String(payload.note || ''), batchKey = String(payload.batchKey || ''), vendorId = String(payload.vendorId || ''), now = new Date().toISOString();
       const data = rSheet.getDataRange().getValues();
       if (payload.id) {
@@ -784,7 +838,8 @@ function doPost(e) {
       backendBatchFilter: 'all',
       backendBatchCodeFilter: '',
       manualRegMode: 'auto',
-      isAdminLoggedIn: false
+      isAdminLoggedIn: false,
+      reserveOverrides: {}
     };
     let pendingSubmission = null;
 
@@ -966,7 +1021,7 @@ function doPost(e) {
             state.vendors = parsed.vendors;
           }
           if (!state.apiUrl && Array.isArray(parsed.records)) {
-            state.records = parsed.records;
+            state.records = parsed.records.map(normalizeRecord);
           }
           if (!state.apiUrl && parsed.manualRegMode) {
             state.manualRegMode = parsed.manualRegMode;
@@ -1020,7 +1075,7 @@ function doPost(e) {
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || '讀取失敗');
         state.vendors = Array.isArray(data.vendors) ? data.vendors : [];
-        state.records = Array.isArray(data.records) ? data.records : [];
+        state.records = (Array.isArray(data.records) ? data.records : []).map(normalizeRecord);
         if (data.manualRegMode) state.manualRegMode = data.manualRegMode;
         if (!silent) showToast('已從 Google 試算表同步最新資料');
         return true;
@@ -1043,6 +1098,19 @@ function doPost(e) {
 
     function formatCurrency(num) {
       return 'NT$ ' + Number(num || 0).toLocaleString('zh-TW');
+    }
+
+    function normalizeRecord(rec) {
+      const rawBags = (rec && rec.bags) || {};
+      const bags = {
+        1: Number(rawBags[1] || 0),
+        5: Number(rawBags[5] || 0),
+        10: Number(rawBags[10] || 0),
+        50: Number(rawBags[50] || 0),
+        100: Number(rawBags[100] || 0),
+        500: Number(rawBags[500] || 0)
+      };
+      return { ...rec, bags, total: calcBagTotal(bags) };
     }
 
     function calcBagTotal(bags) {
@@ -1312,8 +1380,8 @@ function doPost(e) {
           document.getElementById('frontendEditingId').value = rec.id;
           state.frontendBags = { ...rec.bags };
           document.getElementById('frontendFormTitle').textContent = '編輯換零申請';
-          document.getElementById('frontendSubmitText').textContent = '儲存變更';
           renderBagInputs();
+          renderScheduleBanner();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         });
       });
@@ -1338,6 +1406,7 @@ function doPost(e) {
                 state.records = state.records.filter(r => r.id !== rec.id);
                 saveLocalState();
               }
+              resetFrontendForm();
               renderFrontend();
               showToast('已刪除換零登記，可重新填寫本區間登記');
             }
@@ -1464,19 +1533,84 @@ function doPost(e) {
       document.getElementById('statUnregisteredCount').textContent = `尚未登記：${unregisteredCount} 攤`;
       document.getElementById('statRecordCount').textContent = `共 ${filteredRecords.length} 筆登記`;
 
+      const RESERVE_BUDGET = 31500;
+      const vendorAmts = {};
+      const autoTopUps = {};
+      const effectiveTopUps = {};
+      let totalTopUp = 0;
+      const topUpDetails = [];
+
       document.getElementById('bagSummaryGrid').innerHTML = BAG_DENOMS.map(d => {
         const count = bagTotals[d.value];
         const amt = count * d.bagAmount;
+        vendorAmts[d.value] = amt;
         const unitQty = amt / d.backendSize;
         const unitQtyText = Number.isInteger(unitQty) ? unitQty : Number(unitQty.toFixed(2));
+        const remainder = amt % d.backendSize;
+        const autoTop = remainder === 0 ? 0 : (d.backendSize - remainder);
+        autoTopUps[d.value] = autoTop;
+        const hasOverride = state.reserveOverrides && Object.prototype.hasOwnProperty.call(state.reserveOverrides, d.value);
+        const effTop = hasOverride ? Math.max(0, Number(state.reserveOverrides[d.value]) || 0) : autoTop;
+        effectiveTopUps[d.value] = effTop;
+        const finalAmt = amt + effTop;
+        const finalUnits = finalAmt / d.backendSize;
+        const finalUnitsText = Number.isInteger(finalUnits) ? finalUnits : Number(finalUnits.toFixed(2));
+        totalTopUp += effTop;
+        if (effTop > 0) {
+          topUpDetails.push(`${d.value}元補 ${formatCurrency(effTop)}${hasOverride ? '（手動）' : ''}（合計 ${finalUnitsText} ${d.backendUnit}）`);
+        }
         return `
           <div class="rounded-xl bg-slate-50 border border-slate-200 p-2.5 text-center">
             <div class="text-[11px] font-semibold text-slate-500">$${d.value} (${d.backendSize.toLocaleString('zh-TW')}/${d.backendUnit})</div>
             <div class="text-sm font-bold text-slate-900 mt-0.5">${unitQtyText} ${d.backendUnit}</div>
             <div class="text-[11px] font-medium text-amber-700">${formatCurrency(amt)}</div>
+            <div class="text-[10px] mt-1 pt-1 border-t border-slate-200 ${effTop > 0 ? 'text-indigo-700 font-semibold' : 'text-emerald-600'}">${effTop > 0 ? `補 ${formatCurrency(effTop)} → ${finalUnitsText}${d.backendUnit}` : '已為整數'}</div>
           </div>
         `;
       }).join('');
+
+      const remainingReserve = RESERVE_BUDGET - totalTopUp;
+      const roundedGrandTotal = totalAmount + totalTopUp;
+      document.getElementById('reserveTopUpTotal').textContent = formatCurrency(totalTopUp);
+      document.getElementById('reserveRemainingAmount').textContent = formatCurrency(remainingReserve);
+      document.getElementById('reserveRoundedGrandTotal').textContent = formatCurrency(roundedGrandTotal);
+      const reserveBadge = document.getElementById('reserveStatusBadge');
+      if (remainingReserve >= 0) {
+        reserveBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200';
+        reserveBadge.textContent = totalTopUp === 0 ? '免補整（全數整袋／整捆）' : '週轉金充足';
+      } else {
+        reserveBadge.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200';
+        reserveBadge.textContent = '週轉金不足';
+      }
+      document.getElementById('reserveDetailText').textContent = topUpDetails.length > 0
+        ? `補整明細：${topUpDetails.join(' ｜ ')}`
+        : '目前篩選條件下所有面額皆已為整袋／整捆，不需動用管理中心週轉金。';
+
+      const overrideContainer = document.getElementById('reserveOverrideInputs');
+      if (overrideContainer) {
+        overrideContainer.innerHTML = BAG_DENOMS.map(d => {
+          const val = effectiveTopUps[d.value];
+          const isManual = state.reserveOverrides && Object.prototype.hasOwnProperty.call(state.reserveOverrides, d.value);
+          return `
+            <label class="block rounded-lg border ${isManual ? 'border-indigo-400 bg-indigo-50/40' : 'border-slate-200 bg-slate-50'} p-2 text-xs">
+              <span class="block text-[11px] font-semibold text-slate-600 mb-1">${d.value}元補額${isManual ? ' *' : ''}</span>
+              <input type="number" min="0" step="${d.bagAmount}" data-reserve-denom="${d.value}" value="${val}" class="w-full px-2 py-1 text-xs font-bold text-right bg-white border border-slate-300 rounded focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </label>
+          `;
+        }).join('');
+        overrideContainer.querySelectorAll('input[data-reserve-denom]').forEach(inp => {
+          inp.addEventListener('change', () => {
+            const denom = Number(inp.dataset.reserveDenom);
+            const raw = inp.value.trim();
+            if (raw === '') {
+              delete state.reserveOverrides[denom];
+            } else {
+              state.reserveOverrides[denom] = Math.max(0, Number(raw) || 0);
+            }
+            renderBackendSummaryAndTable();
+          });
+        });
+      }
 
       const query = document.getElementById('backendSearchInput').value.trim().toLowerCase();
 
@@ -1668,7 +1802,7 @@ function doPost(e) {
         showToast('目前篩選條件下沒有可匯出的登記紀錄');
         return;
       }
-      const headers = ['區間編號', '區間', '登記日期', '攤商帳號', '攤商名稱', '500元(份)', '100元(份)', '50元(份)', '10元(份)', '5元(份)', '1元(份)', '總金額(NT$)', '狀態'];
+      const headers = ['區間編號', '區間', '登記日期', '攤商帳號', '攤商名稱', '500元(份)', '100元(份)', '50元(份)', '10元(份)', '5元(份)', '1元(份)', '總金額(NT$)', '狀態', '攤商簽收'];
       const rows = targetRecords.map(r => {
         const v = state.vendors.find(item => item.id === r.vendorId) || { account: '', name: '已刪除攤商' };
         return [
@@ -1684,7 +1818,8 @@ function doPost(e) {
           r.bags[5] || 0,
           r.bags[1] || 0,
           r.total,
-          r.status === 'completed' ? '已結清' : '待處理'
+          r.status === 'completed' ? '已結清' : '待處理',
+          ''
         ];
       });
 
@@ -1703,6 +1838,192 @@ function doPost(e) {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       showToast('已匯出 CSV 檔案');
+    }
+
+    function formatAmountBlank(val) {
+      const n = Number(val || 0);
+      return n > 0 ? n.toLocaleString('zh-TW') : '';
+    }
+
+    function printA4SignSheet() {
+      const targetRecords = getFilteredBackendRecords();
+      if (targetRecords.length === 0) {
+        showToast('目前篩選條件下沒有可列印的登記紀錄');
+        return;
+      }
+
+      const dayChars = ['日', '一', '二', '三', '四', '五', '六'];
+      let headerDateObj = new Date();
+      const codeTrim = (state.backendBatchCodeFilter || '').trim();
+      if (/^\d{8}$/.test(codeTrim)) {
+        headerDateObj = new Date(Number(codeTrim.slice(0, 4)), Number(codeTrim.slice(4, 6)) - 1, Number(codeTrim.slice(6, 8)));
+      } else if (state.backendDateFilter) {
+        const dp = state.backendDateFilter.split('-').map(Number);
+        if (dp.length === 3) headerDateObj = new Date(dp[0], dp[1] - 1, dp[2]);
+      }
+      const dateStr = `${headerDateObj.getFullYear()}/${String(headerDateObj.getMonth() + 1).padStart(2, '0')}/${String(headerDateObj.getDate()).padStart(2, '0')}`;
+      const weekdayStr = `(${dayChars[headerDateObj.getDay()]})`;
+
+      const vendorSums = { 500: 0, 100: 0, 50: 0, 10: 0, 5: 0, 1: 0 };
+      let vendorGrandTotal = 0;
+
+      const rowsHtml = targetRecords.map(r => {
+        const v = state.vendors.find(item => item.id === r.vendorId) || { account: '', name: '已刪除攤商' };
+        const a500 = Number(r.bags[500] || 0) * 500;
+        const a100 = Number(r.bags[100] || 0) * 1000;
+        const a50  = Number(r.bags[50] || 0) * 1000;
+        const a10  = Number(r.bags[10] || 0) * 2000;
+        const a5   = Number(r.bags[5] || 0) * 2000;
+        const a1   = Number(r.bags[1] || 0) * 500;
+        const rowSum = a500 + a100 + a50 + a10 + a5 + a1;
+        vendorSums[500] += a500;
+        vendorSums[100] += a100;
+        vendorSums[50]  += a50;
+        vendorSums[10]  += a10;
+        vendorSums[5]   += a5;
+        vendorSums[1]   += a1;
+        vendorGrandTotal += rowSum;
+
+        return `
+          <tr style="height: 30px;">
+            <td style="text-align: center; font-weight: 500;">${escapeHtml(v.name)}</td>
+            <td class="sign-sheet-col-cream" style="text-align: right;">${formatAmountBlank(a500)}</td>
+            <td style="text-align: right;">${formatAmountBlank(a100)}</td>
+            <td class="sign-sheet-col-cream" style="text-align: right;">${formatAmountBlank(a50)}</td>
+            <td style="text-align: right;">${formatAmountBlank(a10)}</td>
+            <td class="sign-sheet-col-cream" style="text-align: right;">${formatAmountBlank(a5)}</td>
+            <td style="text-align: right;">${formatAmountBlank(a1)}</td>
+            <td class="sign-sheet-col-total" style="text-align: right; font-weight: 600;">${rowSum > 0 ? rowSum.toLocaleString('zh-TW') : '-'}</td>
+            <td></td>
+          </tr>
+        `;
+      }).join('');
+
+      const blankRowHtml = `
+        <tr style="height: 28px;">
+          <td></td>
+          <td class="sign-sheet-col-cream"></td>
+          <td></td>
+          <td class="sign-sheet-col-cream"></td>
+          <td></td>
+          <td class="sign-sheet-col-cream"></td>
+          <td></td>
+          <td class="sign-sheet-col-total" style="text-align: right;">-</td>
+          <td></td>
+        </tr>
+      `;
+
+      const centerTopUp = {};
+      let centerTotal = 0;
+      BAG_DENOMS.forEach(d => {
+        const rem = vendorSums[d.value] % d.backendSize;
+        const autoTop = rem === 0 ? 0 : (d.backendSize - rem);
+        const hasOverride = state.reserveOverrides && Object.prototype.hasOwnProperty.call(state.reserveOverrides, d.value);
+        const effTop = hasOverride ? Math.max(0, Number(state.reserveOverrides[d.value]) || 0) : autoTop;
+        centerTopUp[d.value] = effTop;
+        centerTotal += effTop;
+      });
+
+      const finalSums = {};
+      let finalGrandTotal = 0;
+      [500, 100, 50, 10, 5, 1].forEach(val => {
+        finalSums[val] = vendorSums[val] + centerTopUp[val];
+        finalGrandTotal += finalSums[val];
+      });
+
+      // Bottom row 張數(袋): 500元 & 100元 show 張數, coins show 袋數
+      const qtyUnit = {
+        500: finalSums[500] / 500,
+        100: finalSums[100] / 100,
+        50:  finalSums[50] / 10000,
+        10:  finalSums[10] / 2000,
+        5:   finalSums[5] / 2000,
+        1:   finalSums[1] / 500
+      };
+      const fmtQty = n => Number.isInteger(n) ? n : Number(n.toFixed(2));
+
+      const area = document.getElementById('printSignSheetArea');
+      area.innerHTML = `
+        <div style="font-family: 'Inter', 'Noto Sans TC', sans-serif; color: #0f172a;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; align-items: baseline; margin-bottom: 6px; padding: 0 4px;">
+            <div style="font-size: 16px; font-weight: 700;">${escapeHtml(dateStr)}<span style="margin-left: 24px;">${escapeHtml(weekdayStr)}</span></div>
+            <div style="font-size: 18px; font-weight: 700; text-align: center; letter-spacing: 2px;">換零登記</div>
+            <div></div>
+          </div>
+
+          <table class="sign-sheet-table">
+            <thead>
+              <tr>
+                <th style="width: 14%;">櫃位</th>
+                <th style="width: 10.5%;">500元</th>
+                <th style="width: 10.5%;">100元</th>
+                <th style="width: 10.5%;">50元</th>
+                <th style="width: 10.5%;">10元</th>
+                <th style="width: 10.5%;">5元</th>
+                <th style="width: 10.5%;">1元</th>
+                <th style="width: 11%;">Total</th>
+                <th style="width: 12%;">簽收人</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+              ${blankRowHtml}
+            </tbody>
+            <tfoot>
+              <tr style="border-top: 2px solid #0f172a; font-weight: 600;">
+                <td style="text-align: center;">「櫃位」總計</td>
+                <td class="sign-sheet-col-cream" style="text-align: right;">${vendorSums[500].toLocaleString('zh-TW')}</td>
+                <td style="text-align: right;">${vendorSums[100].toLocaleString('zh-TW')}</td>
+                <td class="sign-sheet-col-cream" style="text-align: right;">${vendorSums[50].toLocaleString('zh-TW')}</td>
+                <td style="text-align: right;">${vendorSums[10].toLocaleString('zh-TW')}</td>
+                <td class="sign-sheet-col-cream" style="text-align: right;">${vendorSums[5].toLocaleString('zh-TW')}</td>
+                <td style="text-align: right;">${vendorSums[1].toLocaleString('zh-TW')}</td>
+                <td class="sign-sheet-col-total" style="text-align: right; font-weight: 700;">${vendorGrandTotal.toLocaleString('zh-TW')}</td>
+                <td></td>
+              </tr>
+              <tr style="font-weight: 500;">
+                <td style="text-align: center;">管理中心</td>
+                <td class="sign-sheet-col-cream" style="text-align: right;">${formatAmountBlank(centerTopUp[500])}</td>
+                <td style="text-align: right;">${formatAmountBlank(centerTopUp[100])}</td>
+                <td class="sign-sheet-col-cream" style="text-align: right;">${formatAmountBlank(centerTopUp[50])}</td>
+                <td style="text-align: right;">${formatAmountBlank(centerTopUp[10])}</td>
+                <td class="sign-sheet-col-cream" style="text-align: right;">${formatAmountBlank(centerTopUp[5])}</td>
+                <td style="text-align: right;">${formatAmountBlank(centerTopUp[1])}</td>
+                <td class="sign-sheet-col-total" style="text-align: right; font-weight: 600;">${centerTotal.toLocaleString('zh-TW')}</td>
+                <td></td>
+              </tr>
+              <tr style="font-weight: 700;">
+                <td style="text-align: center;">總計</td>
+                <td class="sign-sheet-col-cream"><div class="sign-sheet-dollar"><span>$</span><span>${finalSums[500].toLocaleString('zh-TW')}</span></div></td>
+                <td><div class="sign-sheet-dollar"><span>$</span><span>${finalSums[100].toLocaleString('zh-TW')}</span></div></td>
+                <td class="sign-sheet-col-cream"><div class="sign-sheet-dollar"><span>$</span><span>${finalSums[50].toLocaleString('zh-TW')}</span></div></td>
+                <td><div class="sign-sheet-dollar"><span>$</span><span>${finalSums[10].toLocaleString('zh-TW')}</span></div></td>
+                <td class="sign-sheet-col-cream"><div class="sign-sheet-dollar"><span>$</span><span>${finalSums[5].toLocaleString('zh-TW')}</span></div></td>
+                <td><div class="sign-sheet-dollar"><span>$</span><span>${finalSums[1].toLocaleString('zh-TW')}</span></div></td>
+                <td class="sign-sheet-col-total" style="text-align: right;">${finalGrandTotal.toLocaleString('zh-TW')}</td>
+                <td></td>
+              </tr>
+              <tr style="font-weight: 700; border-top: 2px solid #0f172a; border-bottom: 2px solid #0f172a;">
+                <td style="text-align: center;">張數(袋)</td>
+                <td style="text-align: center; font-size: 13px;">${fmtQty(qtyUnit[500])}</td>
+                <td style="text-align: center; font-size: 13px;">${fmtQty(qtyUnit[100])}</td>
+                <td style="text-align: center; font-size: 13px;">${fmtQty(qtyUnit[50])}</td>
+                <td style="text-align: center; font-size: 13px;">${fmtQty(qtyUnit[10])}</td>
+                <td style="text-align: center; font-size: 13px;">${fmtQty(qtyUnit[5])}</td>
+                <td style="text-align: center; font-size: 13px;">${fmtQty(qtyUnit[1])}</td>
+                <td class="sign-sheet-col-total"></td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      `;
+
+      document.body.classList.add('printing-sign-sheet');
+      const cleanup = () => document.body.classList.remove('printing-sign-sheet');
+      window.addEventListener('afterprint', cleanup, { once: true });
+      window.print();
+      setTimeout(cleanup, 1500);
     }
 
     async function init() {
@@ -1814,6 +2135,9 @@ function doPost(e) {
 
       document.getElementById('backendSyncBtn').addEventListener('click', async () => {
         const btn = document.getElementById('backendSyncBtn');
+        state.backendBatchFilter = document.getElementById('backendBatchFilter').value || 'all';
+        state.backendBatchCodeFilter = document.getElementById('backendBatchCodeInput').value || '';
+        state.backendDateFilter = document.getElementById('backendDateFilter').value || '';
         if (!state.apiUrl) {
           renderBackend();
           showToast('已重新整理單機資料');
@@ -1835,7 +2159,7 @@ function doPost(e) {
         const pwd = document.getElementById('adminPasswordInput').value;
         const errEl = document.getElementById('adminLoginErrorMsg');
 
-        if (acc.toLowerCase() === ADMIN_ACCOUNT && pwd === ADMIN_PASSWORD) {
+        if (acc.toLowerCase() === ADMIN_ACCOUNT.toLowerCase() && pwd === ADMIN_PASSWORD) {
           state.isAdminLoggedIn = true;
           try { sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch (err) {}
           errEl.classList.add('hidden');
@@ -1866,7 +2190,7 @@ function doPost(e) {
         const errEl = document.getElementById('loginErrorMsg');
         const btn = document.getElementById('loginSubmitBtn');
 
-        if (acc.toLowerCase() === ADMIN_ACCOUNT && pwd === ADMIN_PASSWORD) {
+        if (acc.toLowerCase() === ADMIN_ACCOUNT.toLowerCase() && pwd === ADMIN_PASSWORD) {
           state.isAdminLoggedIn = true;
           try { sessionStorage.setItem(ADMIN_SESSION_KEY, '1'); } catch (err) {}
           errEl.classList.add('hidden');
@@ -2128,7 +2452,16 @@ function doPost(e) {
       });
 
       document.getElementById('exportCsvBtn').addEventListener('click', exportCSV);
-      document.getElementById('printBtn').addEventListener('click', () => window.print());
+      document.getElementById('resetReserveOverridesBtn').addEventListener('click', () => {
+        state.reserveOverrides = {};
+        renderBackendSummaryAndTable();
+        showToast('已重設為自動補滿整數');
+      });
+      document.getElementById('printSignSheetBtn').addEventListener('click', printA4SignSheet);
+      document.getElementById('printBtn').addEventListener('click', () => {
+        document.body.classList.remove('printing-sign-sheet');
+        window.print();
+      });
       document.getElementById('clearAllRecordsBtn').addEventListener('click', () => {
         if (state.records.length === 0) {
           showToast('目前沒有登記紀錄可清空');
